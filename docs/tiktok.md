@@ -88,6 +88,9 @@ TikTok connection, and they follow **Send tests to**.
 
 ## Run MixItUp commands
 
+There's also a [commands overlay](tiktok-mixitup.md#commands-overlay) that lists your
+chat commands on stream.
+
 Follows, subscriptions, gifts and shares can also run a MixItUp command,
 for sounds, chat messages and the rest of your MixItUp setup. See
 [TikTok to MixItUp](tiktok-mixitup.md).

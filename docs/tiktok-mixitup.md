@@ -64,6 +64,28 @@ them. Text to speech never reads messages that start with `!`.
 it in TikTok chat, and says whether it ran, or why not (not saved yet,
 cooling down). It runs the real command.
 
+## Commands overlay
+
+`/tiktok/commands` is a see-through page that lists your chat commands on
+your stream. Add it as its own browser source or layer, about 480 x 420
+(bigger if you raise its size).
+
+Settings > TikTok > **Commands overlay**:
+
+- **Commands at a time** and **Next ones after**: how many show at once (3 to
+  start with), and how long before the next ones (6 seconds).
+- **Your own lines**: one each, like `Follow = Lightshow`. They stay up above
+  the commands, or take turns with them.
+- The title, size, how see-through it is, and whether it hides while you're
+  not live on TikTok.
+
+Under **Chat commands**, type what each one does ("Blue lights") and untick
+**Show** to leave one off. Saved changes appear on the overlay right away.
+
+Its address can override some of these for one source: `?per=1`,
+`&seconds=4`, `&scale=1.2`, `&opacity=0.4`, `&hide=1`. With `?sample=1` it
+shows made-up commands if you haven't set any up.
+
 ## Set it up
 
 ### 1. Turn on MixItUp's Developer API

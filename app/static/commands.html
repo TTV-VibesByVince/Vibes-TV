@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vibe TV commands overlay</title>
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" href="/static/icon/icon.svg" type="image/svg+xml">
+<link href="/static/fonts/fonts.css" rel="stylesheet">
+<style>
+  /* /tiktok/commands: your chat commands, a few at a time, with your own lines
+     ("Follow = Lightshow") pinned above them. See-through; sized in pixels from
+     the top-left corner, so the source can be any size. */
+  :root { --accent: #9146ff; --op: .6; --s: 1; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: transparent; overflow: hidden; font-family: "Outfit", system-ui, sans-serif; color: #fff; }
+  #panel { position: absolute; left: 14px; top: 14px; width: 440px; transform: scale(var(--s)); transform-origin: 0 0; padding: 16px 18px;
+    border-radius: 20px; background: rgba(10, 8, 18, var(--op)); transition: opacity .6s ease; }
+  #panel.away { opacity: 0; }
+  #title { font-family: "Bungee", sans-serif; font-size: 20px; line-height: 1.15; letter-spacing: .05em; margin-bottom: 10px; text-shadow: 0 1px 3px rgba(0,0,0,.8); overflow-wrap: anywhere; }
+  #title:empty { display: none; }
+  .row { display: flex; align-items: center; gap: 14px; min-height: 46px; padding: 4px 0;
+    text-shadow: 0 1px 3px rgba(0,0,0,.85); }
+  .left { flex: none; max-width: 58%; font-weight: 800; font-size: 24px; line-height: 1.1; overflow-wrap: anywhere; }
+  .right { flex: 1; min-width: 0; font-weight: 600; font-size: 22px; line-height: 1.12; text-align: right; overflow-wrap: anywhere; }
+  .row.solo .left { max-width: 100%; }
+  .row.solo .right { display: none; }
+  .cmd .left { padding: 5px 13px; border-radius: 10px; background: var(--accent); }
+  .own { font-weight: 800; font-size: 24px; line-height: 1.15; }
+  .own span { min-width: 0; overflow-wrap: anywhere; }
+  #pins:not(:empty) { margin-bottom: 8px; }
+  #pins .row { padding: 8px 14px; border-radius: 12px; background: color-mix(in srgb, var(--accent) 34%, transparent); }
+  #pins .row + .row { margin-top: 6px; }
+  #pages { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .page { grid-area: 1 / 1; opacity: 0; transform: translateY(14px); transition: opacity .45s ease, transform .45s cubic-bezier(.2, .9, .3, 1); }
+  .page.on { opacity: 1; transform: none; transition-delay: .22s; }
+  .page.gone { transform: translateY(-14px); }
+  body.lite .page { transition: none; transform: none; }
+  @media (prefers-reduced-motion: reduce) { .page { transition: none; transform: none; } }
+</style>
+</head>
+<body>
+<div id="panel"><div id="title"></div><div id="pins"></div><div id="pages"></div></div>
+
+<script src="/static/shared.js"></script>
+<script>
+const SAMPLE = Q.get("sample") === "1";
+const DEMO = { lines: [{ left: "Follow", right: "Lightshow" }],
+  commands: [["!blue", "Blue lights"], ["!red", "Red lights"], ["!party", "Party mode"], ["!snow", "Make it snow"], ["!hug", ""]].map(([left, right]) => ({ left, right })) };
+let cfg = null, live = false, at = 0, timer = 0;
+
+// The URL can override some settings for this one source: ?scale=1.2&opacity=.4&per=1&seconds=4&hide=0
+function settings() {
+  const o = { ...cfg }, num = (k, lo, hi) => { const n = parseFloat(Q.get(k)); if (!isNaN(n)) o[k] = Math.max(lo, Math.min(hi, n)); };
+  num("scale", .5, 3); num("opacity", 0, 1); num("per", 1, 8); num("seconds", 2, 60);
+  if (Q.get("hide")) o.hide_offline = Q.get("hide") !== "0";
+  if (SAMPLE && !o.lines.length && !o.commands.length) Object.assign(o, DEMO);   // nothing set up yet: show an example
+  return o;
+}
+const command = r => `<div class="row cmd${r.right ? "" : " solo"}"><div class="left">${esc(r.left)}</div><div class="right">${esc(r.right)}</div></div>`;
+const own = r => `<div class="row own"><span>${esc([r.left, r.right].filter(Boolean).join(" = "))}</span></div>`;
+
+function build() {
+  const o = settings(), root = document.documentElement.style, per = Math.round(o.per);
+  root.setProperty("--s", o.scale);
+  root.setProperty("--op", o.opacity);
+  $("title").textContent = o.title;
+  $("pins").innerHTML = o.pin ? o.lines.map(own).join("") : "";
+  const list = [...(o.pin ? [] : o.lines.map(own)), ...o.commands.map(command)];
+  const pages = [];
+  for (let i = 0; i < list.length; i += per) pages.push(list.slice(i, i + per).join(""));
+  // the pages sit on top of each other, so the panel is always as tall as the tallest and never jumps
+  $("pages").innerHTML = pages.map(p => `<div class="page">${p}</div>`).join("");
+  at = 0;
+  if (pages.length) $("pages").children[0].classList.add("on");
+  clearInterval(timer);
+  if (pages.length > 1) timer = setInterval(next, o.seconds * 1000);
+  show();
+}
+function next() {
+  const all = [...$("pages").children];
+  at = (at + 1) % all.length;
+  all.forEach((p, i) => {
+    const was = p.classList.contains("on");
+    p.classList.toggle("on", i === at);
+    p.classList.toggle("gone", was && i !== at);
+  });
+}
+function show() {
+  const o = settings(), empty = !o.lines.length && !o.commands.length;
+  $("panel").classList.toggle("away", empty || (o.hide_offline && !live && !PREVIEW && !SAMPLE));
+}
+
+openSocket("tiktok", ev => {
+  if (ev.type === "hello" || ev.type === "logo_src") {
+    applyMode(ev.tv_mode || "auto");
+    if (ev.theme) { THEME = ev.theme; setAccent(null); }
+    if (ev.commands && JSON.stringify(ev.commands) !== JSON.stringify(cfg)) { cfg = ev.commands; build(); }
+  }
+  else if (ev.type === "tiktok_stats") { live = ev.live; if (cfg) show(); }
+  else if (ev.type === "reload") location.reload();
+});
+</script>
+</body>
+</html>

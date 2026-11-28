@@ -154,7 +154,7 @@
   .checks .cfx { font-size: 12px; color: var(--muted); white-space: nowrap; }
   .checks input { width: 17px; height: 17px; accent-color: var(--accent); }
   .counts { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
-  .ccrow { display: grid; grid-template-columns: minmax(110px, 160px) minmax(0, 1fr) 110px auto; gap: 8px; align-items: center; margin-top: 6px; }
+  .ccrow { display: grid; grid-template-columns: minmax(90px, 130px) minmax(0, 1fr) minmax(0, 1fr) 100px auto auto; gap: 8px; align-items: center; margin-top: 6px; }
   .ccrow input, .ccrow select { min-width: 0; }
   @media (max-width: 640px) { .ccrow { grid-template-columns: 1fr 1fr; } }
   .counts span { padding: 6px 12px; border-radius: 10px; background: var(--card2); border: 1px solid var(--line); font-size: 13px; }
@@ -494,6 +494,24 @@
     <div class="row" style="margin-top:8px"><span class="hint" style="flex:none">Pretend chat:</span>
       <input type="text" id="mxChatTest" class="mono" value="!blue" maxlength="200" style="flex:1;min-width:160px">
       <button onclick="testChatCommand()">Send</button></div>
+  </section>
+
+  <section class="wide" data-tab="tiktok">
+    <h2>Commands overlay</h2>
+    <p class="hint">A see-through list of your chat commands for your stream, separate from the main overlay. Add this address as its own
+      browser source or layer (about 480 x 420). The commands come from <b>Chat commands</b> above: say what each one does there, and untick
+      <b>Show</b> to leave one off.</p>
+    <div class="addr"><input type="text" class="mono" readonly id="cmdUrl"><div class="row"><button onclick="copy($('cmdUrl').value)">Copy</button><a class="btn" href="/tiktok/commands?sample=1" target="_blank">Open</a></div></div>
+    <div class="grid2" style="grid-template-columns:repeat(auto-fill, minmax(200px, 1fr));margin-top:10px">
+      <label class="f"><span>Title <span class="hint">(blank for none)</span></span><input type="text" data-k="tiktok_cmds_title" maxlength="40"></label>
+      <label class="f"><span>Commands at a time <span class="hint">(1 to 8)</span></span><input type="number" data-k="tiktok_cmds_per" min="1" max="8" step="1"></label>
+      <label class="f"><span>Next ones after <span class="hint">(seconds)</span></span><input type="number" data-k="tiktok_cmds_seconds" min="2" max="60" step="1"></label>
+      <label class="f"><span>Size <span class="hint">(0.5 to 3)</span></span><input type="number" data-k="tiktok_cmds_scale" min="0.5" max="3" step="0.05"></label>
+      <label class="f"><span>Panel opacity <span class="hint">(0 to 1)</span></span><input type="number" data-k="tiktok_cmds_opacity" min="0" max="1" step="0.05"></label>
+    </div>
+    <label class="f"><span>Your own lines <span class="hint">(one each, up to 8)</span></span><textarea data-k="tiktok_cmds_lines" maxlength="1000" spellcheck="false" placeholder="Follow = Lightshow"></textarea></label>
+    <label class="switch"><span>Keep my own lines up all the time<br><span class="hint">The commands take turns under them. Off: they take turns too.</span></span><input type="checkbox" data-k="tiktok_cmds_pin"></label>
+    <label class="switch"><span>Hide it while I'm not live on TikTok</span><input type="checkbox" data-k="tiktok_cmds_hide_offline"></label>
   </section>
 
   <section class="wide" data-tab="tiktok">
@@ -1135,7 +1153,9 @@ function addChatCommand(r = { trigger: "", id: "", cooldown: 10 }, quiet) {
   row.className = "ccrow";
   row.innerHTML = `<input type="text" class="mono" data-ccword placeholder="!blue" maxlength="31" spellcheck="false" value="${r.trigger ? "!" + esc(r.trigger) : ""}">
     <select data-cccmd>${mxOptions(r.id, "Pick a MixItUp command")}</select>
+    <input type="text" data-cclabel placeholder="What it does (on the overlay)" maxlength="40" value="${esc(r.label || "")}">
     <label class="row" style="gap:6px" title="Seconds before anyone can use it again"><input type="number" data-cccool min="0" max="3600" step="1" value="${r.cooldown ?? 10}" style="width:70px"><span class="hint">s</span></label>
+    <label class="row" style="gap:6px;white-space:nowrap" title="Show it on the commands overlay"><input type="checkbox" data-ccshow${r.show === false ? "" : " checked"}><span class="hint">Show</span></label>
     <button class="danger" title="Remove">Remove</button>`;
   row.querySelector("[data-cccmd]").value = r.id || "";
   row.querySelectorAll("input, select").forEach(el => el.addEventListener("input", () => { $("mxChat").dataset.live = "1"; markDirty(); }));
@@ -1146,7 +1166,8 @@ function addChatCommand(r = { trigger: "", id: "", cooldown: 10 }, quiet) {
 function collectChatCommands(keepEmpty) {
   return [...document.querySelectorAll("#mxChat .ccrow")].map(row => ({
     trigger: row.querySelector("[data-ccword]").value.trim().replace(/^!+/, "").toLowerCase(),
-    id: row.querySelector("[data-cccmd]").value, cooldown: row.querySelector("[data-cccool]").value
+    id: row.querySelector("[data-cccmd]").value, cooldown: row.querySelector("[data-cccool]").value,
+    label: row.querySelector("[data-cclabel]").value.trim(), show: row.querySelector("[data-ccshow]").checked
   })).filter(r => keepEmpty || r.trigger || r.id);
 }
 async function testChatCommand() {
@@ -1312,6 +1333,7 @@ const WIDGETS = [["likes", "Like counter", "about 360 x 240"], ["likers", "Top l
   ["gifters", "Top gifters", "about 420 x 560"], ["combined", "All in one", "about 420 x 1200, or 1300 x 600 with layout=row"]];
 $("ttAddr").innerHTML = WIDGETS.map(([k, name, size]) => `<b>${name} <span>· OBS source ${size}</span></b>
   <input type="text" class="mono" readonly value="${location.origin}/tiktok/${k}"><div class="row"><button onclick="copy('${location.origin}/tiktok/${k}')">Copy</button><a class="btn" href="/tiktok/${k}?sample=1" target="_blank" title="Open with sample data">Open</a></div>`).join("");
+$("cmdUrl").value = location.origin + "/tiktok/commands";
 $("crUrl").value = location.origin + "/credits";
 $("crReset").textContent = location.origin + "/credits/reset";
 $("crSeen").textContent = location.origin + "/credits/seen/$username?role=mod&avatar=$useravatar";
