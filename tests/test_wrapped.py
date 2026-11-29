@@ -188,6 +188,74 @@ def test_a_refund_after_opting_out(rec):
     assert n(rec, "redemptions") == 1 and n(rec, "redemptions", "1") == 0
 
 
+# ── subscribers ──
+
+def sublist(*people, **page):
+    async def get(path, params):
+        assert path == "subscriptions" and params["broadcaster_id"] == "100"
+        rows = [{"user_id": u, "user_login": f"user{u}", "user_name": f"User{u}", "tier": "1000", "is_gift": False} for u in people]
+        half = len(rows) // 2
+        if not params.get("after"):
+            return {"data": rows[:half] or rows, "pagination": {"cursor": "x"} if half else {}, "points": 9, "total": len(rows)}
+        return {"data": rows[half:], "pagination": {}, "points": 9, "total": len(rows)}
+    return get
+
+
+async def test_a_day_subscribed_counts_whether_or_not_it_was_announced(rec):
+    for d in range(3):
+        rec.t.t = T0 + d * 86400
+        await rec.list_subscribers(sublist("100", "1", "2", *(["3"] if d < 2 else [])), "100")
+        await rec.list_subscribers(sublist("1"), "100")              # again the same day: nothing changes
+    assert [n(rec, "sub_days", u) for u in ("1", "2", "3", "100")] == [3, 3, 2, 0] and n(rec, "best_tier", "1") == 3
+    s = rec.summary()
+    assert s["subscribers"] == 2 and "sublist" in rec.heard
+
+
+async def test_between_tiers_is_one_person_at_the_higher_one(rec):
+    async def get(path, params):
+        return {"data": [{"user_id": "1", "user_login": "a", "tier": t} for t in ("3000", "1000")], "pagination": {}}
+    await rec.list_subscribers(get, "100")
+    assert n(rec, "sub_days", "1") == 1 and n(rec, "best_tier", "1") == 3 and rec.summary()["subscribers"] == 1
+
+
+def test_a_new_sub_isnt_counted_twice(rec):
+    notice(rec, "sub", sub={"is_prime": False})
+    rec.record("twitch", "channel.subscribe", {"user_id": "1", "user_login": "pal", "user_name": "Pal", "tier": "1000", "is_gift": False})
+    rec.record("twitch", "channel.subscribe", {"user_id": "2", "user_login": "lucky", "user_name": "Lucky", "tier": "1000", "is_gift": True})
+    rec.record("twitch", "channel.subscription.end", {"user_id": "1", "user_login": "pal", "user_name": "Pal", "tier": "1000", "is_gift": False})
+    assert n(rec, "subs") == 1 and n(rec, "sub_starts") == 2 and n(rec, "gift_sub_starts") == 1 and n(rec, "sub_ends", "1") == 1
+    assert issues(rec) == []
+
+
+async def test_subscribers_twitch_knows_about_and_we_dont(rec):
+    await rec.list_subscribers(sublist("1", "2"), "100")
+    say(rec, "!wrapped off", uid="6", login="user6")
+    rec.record("twitch", "channel.subscribe", {"user_id": "3", "user_login": "user3", "is_gift": False})
+    notice(rec, "sub_gift", uid="1", login="user1", sub_gift={"recipient_user_id": "4", "recipient_user_login": "user4"})
+    rec.t.t += 86400
+    await rec.list_subscribers(sublist("1", "2", "3", "4", "6"), "100")
+    assert issues(rec) == []                                          # each of them arrived (or opted out)
+    rec.t.t += 86400
+    await rec.list_subscribers(sublist("1", "2", "3", "4", "5"), "100")
+    assert issues(rec) == ["1 subscriber on Twitch's list never reached Vibe TV as a sub"]
+    rec.dismiss("sub:missing")
+    rec.t.t += 5 * 86400                                              # off for days: nothing to compare with
+    await rec.list_subscribers(sublist("1", "7", "8"), "100")
+    rec.backup()
+    assert issues(rec) == []
+
+
+async def test_a_broken_subscriber_list_is_left_alone(rec):
+    await rec.list_subscribers(sublist("1"), "100")
+    rec.t.t += 86400
+
+    async def changed(path, params):
+        return {"subscribers": []}
+    with pytest.raises(KeyError):
+        await rec.list_subscribers(changed, "100")
+    assert rec.meta("subs_day") != rec.day() and rec.summary()["subscribers"] == 1
+
+
 # ── streams ──
 
 def test_streams_time_and_dropped_connections(rec):
@@ -518,7 +586,7 @@ async def test_twitch_sending_something_twice_counts_once(srv):
 
 # ── noticing that data isn't coming in ──
 
-GOOD = {"twitch": "live", "chatters": True, "rewards": True, "missing": {}, "revoked": {}, "tiktok_on": False}
+GOOD = {"twitch": "live", "chatters": True, "rewards": True, "subscribers": True, "missing": {}, "revoked": {}, "tiktok_on": False}
 
 
 def issues(rec, free=10**12, **ctx):
@@ -561,6 +629,7 @@ def test_refused_and_revoked(rec):
     assert got == ["Twitch won't send channel.follow (no longer supported)", "Twitch stopped sending channel.bits.use (version_removed)"]
     assert "isn't connected" in issues(rec, twitch="error", twitch_detail="login expired")[0] and "login expired" in issues(rec, twitch="error", twitch_detail="login expired")[0]
     assert issues(rec, chatters=False) == ["Not counted yet: viewers who don't talk"]
+    assert issues(rec, chatters=False, rewards=False, subscribers=False) == ["Not counted yet: viewers who don't talk, channel point rewards and your subscriber list"]
     assert "TikTok" in issues(rec, tiktok_on=True, tiktok="error", tiktok_detail="x")[0]
 
 
@@ -689,7 +758,7 @@ async def test_the_tab_and_its_mark(client, srv):
     await client.post("/api/settings", json={"wrapped_on": True})
     assert (await (await mark()).json())["status"]["wrapped"] == "bad"               # Twitch isn't connected
     srv.twitch_live.state = "live"
-    srv.twitch_live.auth = {"scopes": ["moderator:read:chatters", "channel:read:redemptions"]}
+    srv.twitch_live.auth = {"scopes": ["moderator:read:chatters", "channel:read:redemptions", "channel:read:subscriptions"]}
     assert (await (await mark()).json())["status"]["wrapped"] == ""
     await srv.twitch_live.handle("channel.chat.notification", {"notice_type": "brand_new", "chatter_user_id": "1"})
     assert (await (await mark()).json())["status"]["wrapped"] == "warn"

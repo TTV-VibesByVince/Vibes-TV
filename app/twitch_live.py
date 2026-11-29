@@ -31,8 +31,8 @@ EVENTSUB_URL = "wss://eventsub.wss.twitch.tv/ws"
 # What Vibe TV asks permission for (shown on Twitch's approval screen)
 SCOPES = ["user:read:chat", "moderator:read:followers", "bits:read", "channel:read:hype_train",
           "moderator:read:shoutouts",
-          # for Wrapped (an older login works without these): who's in chat, and channel point rewards
-          "moderator:read:chatters", "channel:read:redemptions"]
+          # for Wrapped (an older login works without these): who's in chat, channel point rewards, subscribers
+          "moderator:read:chatters", "channel:read:redemptions", "channel:read:subscriptions"]
 RETRY = (5, 300)              # seconds to wait before reconnecting: first, longest
 
 
@@ -53,6 +53,8 @@ def subscriptions(user_id):
         ("channel.channel_points_custom_reward_redemption.add", ["1"], me),        # only for Wrapped
         ("channel.channel_points_custom_reward_redemption.update", ["1"], me),     # approved, or refunded
         ("channel.channel_points_automatic_reward_redemption.add", ["2"], me),     # Twitch's own, like highlighted messages
+        ("channel.subscribe", ["1"], me),
+        ("channel.subscription.end", ["1"], me),
     ]
 
 
@@ -184,6 +186,7 @@ class TwitchLive:
         return {"state": self.state, "detail": self.detail,
                 "account": self.auth.get("login") if self.auth else None,
                 "rewards": bool(self.auth and "channel:read:redemptions" in (self.auth.get("scopes") or [])),
+                "subscribers": bool(self.auth and "channel:read:subscriptions" in (self.auth.get("scopes") or [])),
                 "chatters": bool(self.auth and "moderator:read:chatters" in (self.auth.get("scopes") or [])),
                 "login": dict(self.login) if self.login else None,
                 "events": len(self.subscribed), "last_event": self.last_event}
@@ -377,9 +380,9 @@ class TwitchLive:
         token = await self.token()
         headers = {"Client-Id": self.S["twitch_client_id"], "Authorization": f"Bearer {token}"}
         done, missing, refused = [], [], {}
-        rewards = self.status()["rewards"]
+        can = self.status()
         for sub_type, versions, condition in subscriptions(self.auth["user_id"]):
-            if "channel_points" in sub_type and not rewards:
+            if ("channel_points" in sub_type and not can["rewards"]) or ("channel.subscri" in sub_type and not can["subscribers"]):
                 continue                # an older login: asking anyway could look like the whole login was refused
             for version in versions:
                 body = {"type": sub_type, "version": version, "condition": condition,

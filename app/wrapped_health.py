@@ -19,6 +19,8 @@ NEEDS = {
     "channel.bits.use": ["user_id", "type", "bits"],
     "channel.hype_train.begin": ["level"],
     "channel.hype_train.end": ["level"],
+    "channel.subscribe": ["user_id", "user_login", "is_gift"],
+    "channel.subscription.end": ["user_id"],
     "channel.shoutout.create": ["to_broadcaster_user_login"],
     "channel.channel_points_custom_reward_redemption.add": ["id", "user_id", "status", "reward.id", "reward.title", "reward.cost"],
     "channel.channel_points_custom_reward_redemption.update": ["id", "status"],
@@ -29,19 +31,20 @@ NOTICES = {"sub": ["sub.is_prime"], "resub": ["resub.cumulative_months", "resub.
            "watch_streak": ["watch_streak.streak_count"], "modiversary": ["modiversary.months"]}
 # What the settings page calls them, and which events they come from
 SIGNALS = {
-    "streams": "Live, viewers and category", "chat": "Chat, emotes and badges", "chatters": "Who's in chat", "follows": "Follows", "subs": "Subs and resubs",
+    "streams": "Live, viewers and category", "chat": "Chat, emotes and badges", "chatters": "Who's in chat", "follows": "Follows", "subs": "Subs and resubs", "sublist": "Subscriber list",
     "gifts": "Gifted subs", "bits": "Bits", "rewards": "Channel point rewards", "raids": "Raids", "streaks": "Watch streaks", "hype": "Hype trains",
     "emotes": "7TV, BTTV and FFZ lists", "tt_chat": "TikTok chat", "tt_like": "TikTok likes", "tt_gift": "TikTok gifts", "tt_follow": "TikTok follows",
     "tt_sub": "TikTok subs", "tt_share": "TikTok shares",
 }
-FROM = {"stream.online": "streams", "channel.chat.message": "chat", "channel.follow": "follows", "channel.bits.use": "bits"}
+FROM = {"stream.online": "streams", "channel.chat.message": "chat", "channel.follow": "follows", "channel.bits.use": "bits",
+        "channel.subscribe": "subs", "channel.subscription.end": "subs"}
 NOTICE_SIGNAL = {"sub": "subs", "resub": "subs", "sub_gift": "gifts", "community_sub_gift": "gifts", "raid": "raids", "watch_streak": "streaks"}
 # Things worth noticing when they go quiet: metric -> (signal, name)
 WATCHED = {"messages": "chat", "emotes": "chat", "commands": "chat", "watch_seconds": "chatters", "follows": "follows", "subs": "subs", "prime_subs": "subs", "resubs": "subs",
-           "gifts": "gifts", "bits": "bits", "redemptions": "rewards", "raids": "raids", "watch_streak": "streaks", "peak_viewers": "streams",
+           "gifts": "gifts", "bits": "bits", "redemptions": "rewards", "raids": "raids", "watch_streak": "streaks", "peak_viewers": "streams", "sub_starts": "subs",
            "likes": "tt_like", "coins": "tt_gift", "shares": "tt_share"}
 NAMES = {"messages": "chat messages", "emotes": "emotes", "commands": "chat commands", "watch_seconds": "who's in chat", "follows": "follows", "subs": "new subs",
-         "prime_subs": "Prime subs", "resubs": "resubs", "gifts": "gifted subs", "bits": "bits", "redemptions": "channel point rewards", "raids": "raids",
+         "prime_subs": "Prime subs", "resubs": "resubs", "gifts": "gifted subs", "bits": "bits", "redemptions": "channel point rewards", "raids": "raids", "sub_starts": "subscriptions starting",
          "watch_streak": "watch streaks", "peak_viewers": "viewer counts", "likes": "TikTok likes", "coins": "TikTok gifts", "shares": "TikTok shares"}
 EVERY_STREAM = {"messages", "watch_seconds", "peak_viewers"}      # these never just have a slow day
 BY_CHANCE = .00005         # a dry spell less likely than this isn't luck
@@ -145,9 +148,9 @@ def problems(rec, ctx, now, free=None):
         else:
             add("bad", "Twitch isn't connected, so Twitch isn't being counted" + (f" ({ctx['twitch_detail']})" if ctx.get("twitch_detail") else ""), "Connect it on the Setup tab.")
     else:
-        lacking = [w for ok, w in ((ctx.get("chatters"), "viewers who don't talk"), (ctx.get("rewards"), "channel point rewards")) if not ok]
+        lacking = [w for ok, w in ((ctx.get("chatters"), "viewers who don't talk"), (ctx.get("rewards"), "channel point rewards"), (ctx.get("subscribers"), "your subscriber list")) if not ok]
         if lacking:
-            add("warn", "Not counted yet: " + " and ".join(lacking), "On the Setup tab, disconnect Twitch and connect it again: it asks for the permission.")
+            add("warn", "Not counted yet: " + " and ".join([", ".join(lacking[:-1]), lacking[-1]] if lacking[1:] else lacking), "On the Setup tab, disconnect Twitch and connect it again: it asks for the permission.")
         for sub_type, why in sorted((ctx.get("missing") or {}).items()):
             add("bad", f"Twitch won't send {sub_type} ({why})", "Update Vibe TV, or disconnect and connect Twitch again. If it stays, Twitch changed something: report it.")
         for sub_type, why in sorted((ctx.get("revoked") or {}).items()):
@@ -157,6 +160,8 @@ def problems(rec, ctx, now, free=None):
     for key, n, last, note in rec.db.execute("SELECT key, n, last, note FROM odd WHERE last > ? ORDER BY last DESC", (int(now) - KEEP_DAYS * 86400,)) if rec.db else []:
         if key.startswith("new:"):
             add("warn", f"Twitch sent a kind of notice Vibe TV doesn't know: {note}", "It isn't counted. Report it if it's something you'd want in your Wrapped.", key)
+        elif key.startswith("sub:"):
+            add("warn", f"{n} subscriber{'' if n == 1 else 's'} on Twitch's list never reached Vibe TV as a sub", "Expected if Vibe TV was off at the time, or if someone came back without announcing it.", key)
         elif key.startswith("follow:"):
             add("bad", f"{n} follow{'' if n == 1 else 's'} on Twitch's list never reached Vibe TV", "Expected if Vibe TV was off at the time. If it wasn't, report it.", key)
         else:

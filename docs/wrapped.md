@@ -24,9 +24,10 @@ You'd be keeping information about your viewers for a year, so:
 ## Start
 
 1. Connect Twitch on the **Setup** tab. If you connected before version 2.8,
-   disconnect and connect again: it asks for two new permissions, to see who's
-   in chat and which channel point rewards are redeemed. Without them, viewers
-   who don't talk, or rewards, aren't counted.
+   disconnect and connect again: it asks for three new permissions, all
+   read-only: who's in chat, which channel point rewards are redeemed, and who
+   subscribes. Without them, viewers who don't talk, rewards, or subscribers
+   who don't announce it aren't counted.
 2. Put your bots in **Credits > Never put these in the credits**. The same
    list keeps them out of Wrapped.
 3. Switch on **Record my year** and save. The count starts then. Switching it
@@ -48,6 +49,7 @@ Totals for each person, each stream and each day. **Never what people say.**
 | Streaks | The highest watch streak each person shares. Twitch only sends it when they share it. |
 | Badges | The first time each badge appears beside someone's name. Ones they had the first time Vibe TV saw them don't count as earned. |
 | Channel points | Each reward, who redeemed it and the points spent, including Twitch's own like highlighted messages. Rejected ones are taken back off. Never what they typed with it. |
+| Subscribers | Once a day, everyone who's subscribed and their tier, announced or not, so a whole year's subscription counts. Subscriptions starting and ending are saved too, but an upgrade also ends the old one, so an end doesn't mean someone left. |
 | Support | Follows, subs, months, gifted subs, bits, raids, hype trains, shoutouts, modiversaries |
 | TikTok LIVE | Likes, gifts and coins, follows, subs, shares, messages, commands |
 | Vibe TV | MixItUp commands run from TikTok, Be right back recaps and paintings, Vibesmas trains |
@@ -87,7 +89,7 @@ dot on the tab's name, which you can see from any settings tab:
 | **Refused** | Twitch won't send a kind of event, or stopped sending it |
 | **Changed** | An event arrived without something that's counted, or of a kind Vibe TV doesn't know. Only the names of the missing fields are kept. |
 | **Silent** | Something stopped for longer than chance explains, going by how often it comes in on your channel: usually 3 to 6 streams for things you get nearly every stream, more for rarer ones. Chat, who's in chat and viewer counts: after one stream. It needs about 8 streams to learn what's usual for you. Streams under 20 minutes don't count. |
-| **Missing** | Every 15 minutes, the newest followers on Twitch's list are compared with the follows that arrived |
+| **Missing** | Every 15 minutes, the newest followers on Twitch's list are compared with the follows that arrived, and once a day the new subscribers with the subs |
 | **Vibe TV's own** | Not connected, not saving, no backup for two days, the disk nearly full, emote lists failing |
 
 **What's coming in** shows when each thing last arrived.

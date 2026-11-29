@@ -460,6 +460,13 @@ class Recorder:
             self.notice(ev)
         elif sub_type == "channel.follow":
             self.tally(P, self.who(P, ev.get("user_id"), ev.get("user_login"), ev.get("user_name")), "follows")
+        elif sub_type == "channel.subscribe":                  # on its own: the chat notices count subs, resubs and gifts
+            pid = self.who(P, ev.get("user_id"), ev.get("user_login"), ev.get("user_name"))
+            self.tally(P, pid, "sub_starts")
+            if ev.get("is_gift"):
+                self.tally(P, pid, "gift_sub_starts")
+        elif sub_type == "channel.subscription.end":           # not the same as leaving: an upgrade ends the old one too
+            self.tally(P, self.who(P, ev.get("user_id"), ev.get("user_login"), ev.get("user_name")), "sub_ends")
         elif sub_type == "channel.bits.use":
             pid, bits = self.who(P, ev.get("user_id"), ev.get("user_login"), ev.get("user_name")), int(ev.get("bits") or 0)
             if ev.get("type") == "cheer":
@@ -672,6 +679,47 @@ class Recorder:
             self.odd("follow:missing", "", lost)
         self.db.execute("INSERT INTO meta VALUES ('follows_checked', ?) ON CONFLICT DO UPDATE SET v = excluded.v", (str(until),))
 
+    async def list_subscribers(self, get, user_id):
+        """Once a day: everyone who's subscribed, announced or not. Anyone new should have reached us as an event."""
+        day = self.day()
+        if self.meta("subs_day") == day:
+            return
+        subs, cursor, page = {}, None, {}
+        for _ in range(500):
+            page = await get("subscriptions", {"broadcaster_id": user_id, "first": 100, **({"after": cursor} if cursor else {})})
+            for s in page["data"]:
+                was = subs.get(str(s["user_id"]))
+                if not was or str(s.get("tier")) > str(was.get("tier")):       # between tiers, someone can be listed twice
+                    subs[str(s["user_id"])] = s
+            cursor = (page.get("pagination") or {}).get("cursor")
+            if not cursor or not page["data"]:
+                break
+        subs.pop(str(user_id), None)                           # you're on your own list
+        yesterday = self.day_of(self.clock() - 86400)
+        compare = self.meta("subs_day") == yesterday
+        metrics = [self.thing("metric", m) for m in ("sub_starts", "subs", "prime_subs", "resubs", "gifts_received")]
+        today, slot, lost = self.thing("metric", "sub_days"), self.slot("twitch"), 0
+        for key, s in subs.items():
+            pid = self.who("twitch", key, s.get("user_login"), s.get("user_name"))
+            if not pid:
+                continue
+            if compare:
+                new = not self.db.execute("SELECT 1 FROM totals t JOIN slots s ON s.id = t.slot WHERE t.person = ? AND t.metric = ? AND s.day = ?", (pid, today, yesterday)).fetchone()
+                if new and not self.db.execute("SELECT 1 FROM totals t JOIN slots s ON s.id = t.slot WHERE t.person = ? AND s.day IN (?, ?) AND t.metric IN (?, ?, ?, ?, ?)",
+                                               (pid, day, yesterday, *metrics)).fetchone():
+                    lost += 1
+            self.add("totals", {pid}, today, slot, 1, "1")     # a day subscribed
+            tier = {"1000": "1", "2000": "2", "3000": "3"}.get(str(s.get("tier")), "")
+            if tier:
+                self.add("totals", {pid}, self.thing("metric", "best_tier"), slot, int(tier), "max(n, excluded.n)")
+        if lost:
+            self.odd("sub:missing", "", lost)
+        self.tally("twitch", 0, "subscribers", len(subs), best=True)
+        self.tally("twitch", 0, "sub_points", int(page.get("points") or 0), best=True)
+        for k, v in (("subs_day", day), ("subscribers", str(len(subs)))):
+            self.db.execute("INSERT INTO meta VALUES (?, ?) ON CONFLICT DO UPDATE SET v = excluded.v", (k, v))
+        self.hear("sublist")
+
     async def load_emotes(self, fetch, user_id):
         """The channel's and everyone's 7TV, BTTV and FFZ emotes. fetch(url) -> JSON, or None if there's nothing there."""
         found, failed = {}, []
@@ -814,8 +862,9 @@ class Recorder:
             "missed": [r[0] for r in q("SELECT started FROM missed ORDER BY started DESC LIMIT 20")],
             "people": q("SELECT count(*) FROM people WHERE off = 0")[0][0], "opted_out": q("SELECT count(*) FROM people WHERE off = 1")[0][0],
             "hours": round(total("live_seconds") / 3600, 1), "peak": best("peak_viewers"),
+            "subscribers": int(self.meta("subscribers") or 0),
             "totals": {m: total(m) for m in ("messages", "emotes", "follows", "subs", "prime_subs", "resubs", "gifts", "bits", "raids", "likes", "coins", "shares", "commands",
-                                             "redemptions", "points_spent")},
+                                             "redemptions", "points_spent", "sub_starts", "sub_ends")},
             "best": {m: best(m) for m in ("watch_streak", "best_hype_level", "best_raid", "best_cheer")},
             "badges": q("SELECT count(*) FROM badges WHERE had = 0")[0][0],
             "watching": bool(q("SELECT 1 FROM v_totals WHERE metric = 'watch_seconds' LIMIT 1")),

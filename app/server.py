@@ -1649,6 +1649,8 @@ async def wrapped_tick(now, due):
             await attempt("live check", rec.poll_twitch(twitch_live.get, auth["user_id"], "moderator:read:chatters" in (auth.get("scopes") or [])))
             if is_due("follows", 900) and rec.on and rec.open():
                 await attempt("follower check", rec.check_follows(twitch_live.get, auth["user_id"]))
+            if "channel:read:subscriptions" in (auth.get("scopes") or []) and is_due("subscribers", 3600) and rec.on and rec.open():
+                await attempt("subscriber list", rec.list_subscribers(twitch_live.get, auth["user_id"]))
             if is_due("missed", 6 * 3600):
                 await attempt("missed streams", rec.find_missed(twitch_live.get, auth["user_id"]))
         room = tiktok_stats.data.get("room")
@@ -2408,7 +2410,7 @@ def wrapped_problems():
     except OSError:
         free = None
     return wrapped.health.problems(rec, {
-        "twitch": tw["state"], "twitch_detail": tw["detail"], "chatters": tw["chatters"], "rewards": tw["rewards"],
+        "twitch": tw["state"], "twitch_detail": tw["detail"], "chatters": tw["chatters"], "rewards": tw["rewards"], "subscribers": tw["subscribers"],
         "missing": twitch_live.missing, "revoked": twitch_live.revoked,
         "tiktok_on": S["tiktok_enabled"], "tiktok": tt["state"], "tiktok_detail": tt["detail"]}, time.time(), free)
 
@@ -2425,7 +2427,8 @@ def wrapped_mark():
 def wrapped_signals():
     """Each thing Wrapped listens to, and when it last came in."""
     on = twitch_live.state == "live"
-    off = {"chatters": not twitch_live.status()["chatters"], "rewards": not twitch_live.status()["rewards"]}
+    can = twitch_live.status()
+    off = {"chatters": not can["chatters"], "rewards": not can["rewards"], "sublist": not can["subscribers"]}
     return [{"name": name, "at": rec.heard.get(sig),
              "state": ("off" if not S["tiktok_enabled"] else "ok") if sig.startswith("tt_") else "bad" if not on else "off" if off.get(sig) else "ok"}
             for sig, name in wrapped.health.SIGNALS.items()]

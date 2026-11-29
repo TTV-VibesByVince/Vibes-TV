@@ -1398,7 +1398,7 @@ async function loadWrapped() {
   if (w.totals) {
     const s = w.streams || {}, t = w.totals, add = (label, n) => { if (n) c.push(`<span>${label} <b>${typeof n === "number" ? wrNum(n) : esc(n)}</b></span>`); };
     add("Twitch streams", s.twitch); add("TikTok lives", s.tiktok); add("Hours live", w.hours ? String(w.hours) : 0); add("People", w.people); add("Messages", t.messages); add("Emotes", t.emotes);
-    add("Commands", t.commands); add("Rewards redeemed", t.redemptions); add("Points spent", t.points_spent); add("Follows", t.follows); add("Subs", t.subs + t.prime_subs + t.resubs); add("Gifted subs", t.gifts); add("Bits", t.bits); add("Raids", t.raids);
+    add("Commands", t.commands); add("Rewards redeemed", t.redemptions); add("Points spent", t.points_spent); add("Follows", t.follows); add("Subs", t.subs + t.prime_subs + t.resubs); add("Gifted subs", t.gifts); add("Subscribers now", w.subscribers);  add("Bits", t.bits); add("Raids", t.raids);
     add("TikTok likes", t.likes); add("TikTok coins", t.coins); add("Shares", t.shares); add("Badges earned", w.badges); add("Best watch streak", w.best.watch_streak); add("Peak viewers", w.peak);
     add("Best hype train", w.best.best_hype_level ? "level " + w.best.best_hype_level : 0); add("Opted out", w.opted_out);
   }

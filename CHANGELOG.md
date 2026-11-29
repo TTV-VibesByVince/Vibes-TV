@@ -16,8 +16,9 @@ working in later ones.
   - It tells you when data isn't coming in: something Twitch refuses to send,
     an event that changed, something that usually comes in and stopped, or
     follows that never arrived. A dot on the tab's name shows from any tab.
-  - Reconnect Twitch on the Setup tab to count viewers who don't talk and
-    channel point rewards: it asks for those two permissions.
+  - Reconnect Twitch on the Setup tab to count viewers who don't talk,
+    channel point rewards, and subscribers who don't announce it: it asks for
+    those three permissions, all read-only.
 - If Twitch sends the same event twice, it's only used once.
 
 ## 2.7 (2026-11-28)
