@@ -4,6 +4,23 @@ What changed in each version of Vibe TV. The version is shown at the top of
 the settings page. MixItUp URLs that worked in an earlier version keep
 working in later ones.
 
+## 2.8 (2026-11-28)
+
+- **Wrapped: record your year** (new Settings tab, off until you switch it
+  on). Counts messages, emotes (Twitch, 7TV, BTTV and FFZ), commands, time
+  watched, watch streaks, badges, channel point rewards, follows, subs, gifts, bits, raids, hype
+  trains, categories and more, on Twitch and TikTok LIVE, for a Wrapped show
+  at the end of the year. It saves totals, never what people say.
+  - `!wrapped off` in chat erases a person, backups included.
+  - Nightly backups, download and restore. Streams it missed are listed.
+  - It tells you when data isn't coming in: something Twitch refuses to send,
+    an event that changed, something that usually comes in and stopped, or
+    follows that never arrived. A dot on the tab's name shows from any tab.
+  - Reconnect Twitch on the Setup tab to count viewers who don't talk,
+    channel point rewards, and subscribers who don't announce it: it asks for
+    those three permissions, all read-only.
+- If Twitch sends the same event twice, it's only used once.
+
 ## 2.7 (2026-11-28)
 
 - **Commands overlay** (`/tiktok/commands`): your TikTok chat commands on

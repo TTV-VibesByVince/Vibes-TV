@@ -110,6 +110,7 @@ class MixItUp:
         self.session = session
         self.cache = (0.0, None, None)       # (when, url, commands)
         self.last = None                     # the last run: what, when, and how it went
+        self.on_run = None                   # on_run(kind): a command really ran (Wrapped)
         self.tasks = set()
         self.used = {}                       # chat command -> when it last ran
         self.people = {}                     # person -> when they last ran a chat command
@@ -190,6 +191,8 @@ class MixItUp:
         except Exception as e:
             ok, detail = False, f"Couldn't reach MixItUp ({type(e).__name__})"
         self.last = {"kind": kind, "user": ids.get("tiktokuser", ""), "ok": ok, "detail": detail, "at": int(time.time())}
+        if ok and self.on_run and ids.get("tiktokuser") != "tiktok_tester":
+            self.on_run(kind)
         if not ok:
             log.warning("mixitup: %s command failed: %s", kind, detail)
         return ok

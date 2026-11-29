@@ -153,6 +153,21 @@
   .checks .csec { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); }
   .checks .cfx { font-size: 12px; color: var(--muted); white-space: nowrap; }
   .checks input { width: 17px; height: 17px; accent-color: var(--accent); }
+  .wprob { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 10px; align-items: start; padding: 10px 12px; margin-top: 8px; border-radius: 10px; background: rgba(255, 176, 32, .12); }
+  .wprob.bad { background: rgba(255, 70, 90, .14); }
+  .wprob > i { width: 10px; height: 10px; margin-top: 6px; border-radius: 50%; background: #ffb020; }
+  .wprob.bad > i { background: #ff465a; }
+  .wprob .hint { display: block; }
+  .tabs button.mark::after { content: ""; display: inline-block; width: 8px; height: 8px; margin-left: 7px; border-radius: 50%; background: #ffb020; }
+  .tabs button.mark.bad::after { background: #ff465a; }
+  #wrSignals { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px 18px; margin-top: 10px; }
+  #wrSignals div { display: flex; justify-content: space-between; gap: 10px; }
+  .wcols { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 18px; margin-top: 14px; }
+  .wcols h3 { margin: 0 0 6px; font-size: 15px; }
+  .wcols ol { margin: 0; padding-left: 22px; line-height: 1.7; }
+  .wcols li { overflow-wrap: anywhere; }
+  .wcols img { height: 22px; vertical-align: middle; }
+  .wcols .hint { margin: 0; }
   .counts { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
   .ccrow { display: grid; grid-template-columns: minmax(90px, 130px) minmax(0, 1fr) minmax(0, 1fr) 96px 88px auto auto; gap: 8px; align-items: center; margin-top: 6px; }
   .ccrow input, .ccrow select { min-width: 0; }
@@ -183,7 +198,7 @@
   </div>
   <nav class="tabs" id="tabs" aria-label="Settings sections">
     <button data-tab="alerts">Alerts</button><button data-tab="overlay">Stream overlay</button><button data-tab="tiktok">TikTok</button>
-    <button data-tab="credits">Credits</button><button data-tab="brb">Be right back</button><button data-tab="vibesmas">Vibesmas</button><button data-tab="setup">Setup</button>
+    <button data-tab="credits">Credits</button><button data-tab="brb">Be right back</button><button data-tab="vibesmas">Vibesmas</button><button data-tab="wrapped">Wrapped</button><button data-tab="setup">Setup</button>
   </nav>
 </header>
 
@@ -628,6 +643,44 @@
       <button onclick="addSched('halloween','10-01','10-31');addSched('holidays','12-01','01-01');addSched('valentine','02-07','02-14');addSched('stpatricks','03-14','03-17')">Add the holiday presets</button></div>
   </section>
 
+  <section class="wide" data-tab="wrapped">
+    <h2>Wrapped <span class="chip" id="wrChip"><i></i><span>Off</span></span></h2>
+    <p class="hint">Counts your year as it happens, for a Wrapped show at the end of it. It saves totals for each person and stream, and never what
+      people say. The count starts the first time you switch it on. It listens to Twitch (Setup &gt; <b>Connect Twitch</b>) and to TikTok LIVE if that's on.
+      Bots on the Credits tab's "never" list are left out.</p>
+    <label class="switch"><span>Record my year<br><span class="hint">Switching it off pauses the count and keeps everything.</span></span><input type="checkbox" data-k="wrapped_on"></label>
+    <div class="result" id="wrRes"></div>
+    <div id="wrProblems"></div>
+    <div id="wrHealth" class="hint" style="margin-top:10px;line-height:1.7"></div>
+    <div class="counts" id="wrCounts"></div>
+    <div class="wcols" id="wrTops"></div>
+  </section>
+
+  <section class="wide" data-tab="wrapped">
+    <h2>What's coming in</h2>
+    <p class="hint">When each thing last reached Vibe TV. If Twitch or TikTok changes something, or data that usually comes in stops, it's listed at the top of this tab,
+      and the Wrapped tab's name gets a red or yellow dot.</p>
+    <div id="wrSignals"></div>
+  </section>
+
+  <section class="wide" data-tab="wrapped">
+    <h2>Let your viewers know</h2>
+    <p class="hint">Anyone can type <span class="mono">!wrapped off</span> in your Twitch or TikTok chat: everything about them is erased, backups included, and they
+      aren't recorded again unless they type <span class="mono">!wrapped on</span>. Put this in your channel panels or a timed chat message:</p>
+    <div class="addr"><input type="text" class="mono" readonly id="wrNotice" value="I'm counting stats for a year-end Wrapped: messages sent, emotes, streams watched, streaks, badges, channel points, follows, subs, bits and gifts. Never what you say. Type !wrapped off to be left out and erased."><div class="row"><button onclick="copy($('wrNotice').value)">Copy</button></div></div>
+    <div class="row" style="margin-top:12px"><input type="text" id="wrName" placeholder="Someone's name" maxlength="60" spellcheck="false" style="flex:1;min-width:160px"><button class="danger" onclick="wrForget()">Erase this person</button></div>
+    <div class="result" id="wrForgetRes"></div>
+  </section>
+
+  <section class="wide" data-tab="wrapped">
+    <h2>Wrapped backups</h2>
+    <p class="hint">A copy is saved every night in the config folder: the last 7 nights, and one a month for a year. They're on the same drive as everything else,
+      so download one now and then and keep it somewhere else. It's a list of your viewers: keep it private.</p>
+    <div class="row"><button onclick="wrDownload()">Download a copy now</button><button onclick="$('wrFile').click()">Restore from a file…</button><input type="file" id="wrFile" accept=".db" hidden>
+      <select id="wrList" style="min-width:200px"></select><button onclick="wrDownload($('wrList').value)">Download</button><button class="danger" onclick="wrRestore()">Restore</button></div>
+    <div class="result" id="wrBkRes"></div>
+  </section>
+
   <section class="wide" data-tab="alerts">
     <h2>Text &amp; colours</h2>
     <p class="hint">Change the words on each screen. Leave a box empty to use the default (shown in grey).
@@ -699,7 +752,7 @@ async function load() {
     else el.value = s[k] ?? "";
   });
   dirty = false; setRes($("saveRes"), null, "");
-  renderStatus(); renderMedia(); renderUrls(); renderThemes(); renderSched(s.theme_schedule || []); renderEvents(); renderRoutes(); renderCredits(); renderSources(); renderReqs(); speedLabel(); renderBrb(); renderVibesmas(); delete $("mxChat").dataset.live; renderMixItUp();
+  renderStatus(); renderMedia(); renderUrls(); renderThemes(); renderSched(s.theme_schedule || []); renderEvents(); renderRoutes(); renderCredits(); renderSources(); renderReqs(); speedLabel(); renderBrb(); renderVibesmas(); if (location.hash === "#wrapped") loadWrapped(); delete $("mxChat").dataset.live; renderMixItUp();
   loadVoices(s.tts_voice);
   if (s.mixitup_url) loadMixItUp(false);
 }
@@ -948,6 +1001,9 @@ function renderStatus() {
   chip.lastChild.textContent = TT[tt.state] || tt.state;
   setRes($("ttRes"), tt.state === "error" ? false : tt.state === "live" ? true : null,
     (tt.detail || "") + (tt.state === "live" ? ` · this session: ${tt.counts.follow} follows, ${tt.counts.sub} subs, ${tt.counts.gift} gifts, ${tt.counts.share || 0} shares` : ""));
+  const wt = document.querySelector('#tabs [data-tab="wrapped"]');
+  wt.classList.toggle("mark", !!st.wrapped); wt.classList.toggle("bad", st.wrapped === "bad");
+  wt.title = st.wrapped === "bad" ? "Wrapped isn't getting everything" : st.wrapped ? "Wrapped needs a look" : "";
   const mx = st.mixitup || {}, last = mx.last;
   $("mxChip").className = "chip " + (!mx.url_set ? "" : last && !last.ok ? "bad" : "ok");
   $("mxChip").lastChild.textContent = !mx.url_set ? "Not set up" : last && !last.ok ? "Problem" : "Ready";
@@ -1316,10 +1372,78 @@ for (const [sel, file] of [["vxVideo", "vxFile"], ["vxOvVideo", "vxOvFile"]]) {
   $(file).addEventListener("change", e => { upload(e.target.files[0], sel); e.target.value = ""; });
 }
 
+/* ── Wrapped ───────────────────────────────────────────────────────── */
+const wrNum = n => Math.round(n || 0).toLocaleString();
+const wrDate = t => new Date(t * 1000).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+async function loadWrapped() {
+  const w = await api("/api/wrapped");
+  const chip = $("wrChip"), bad = w.problems.length;
+  chip.className = "chip " + (w.problems.some(p => p.level === "bad") ? "bad" : !w.on || bad ? "" : "ok");
+  chip.lastChild.textContent = w.error ? "Problem" : !w.on ? (w.recorded ? "Paused" : "Off") : bad ? "Needs a look" : w.live.length ? "Recording your stream" : "Ready";
+  setRes($("wrRes"), null, "");
+  $("wrProblems").innerHTML = w.problems.map(p => `<div class="wprob ${p.level}"><i></i><div><b>${esc(p.what)}</b><span class="hint">${esc(p.do)}</span></div>${p.key ? `<button data-odd="${esc(p.key)}">Dismiss</button>` : ""}</div>`).join("");
+  $("wrProblems").querySelectorAll("[data-odd]").forEach(b => b.onclick = async () => {
+    await api("/api/wrapped/dismiss", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: b.dataset.odd }) });
+    loadWrapped(); refresh(false);
+  });
+  const ago = t => { const s = Date.now() / 1000 - t; return s < 90 ? "just now" : s < 5400 ? Math.round(s / 60) + " min ago" : s < 129600 ? Math.round(s / 3600) + " h ago" : Math.round(s / 86400) + " days ago"; };
+  $("wrSignals").innerHTML = w.signals.map(s => `<div><span>${esc(s.name)}</span><span class="hint">${s.at ? ago(s.at) : s.state === "off" ? "not on" : s.state === "bad" ? "not connected" : "nothing yet"}</span></div>`).join("");
+  const h = [];
+  if (w.started) h.push(`Counting since <b>${wrDate(w.started)}</b>`);
+  if (w.last_stream) h.push(`Last stream: ${w.last_stream.platform === "tiktok" ? "TikTok" : "Twitch"}, ${wrDate(w.last_stream.started)}`);
+  if ((w.missed || []).length) h.push(`<b>Streams that weren't recorded:</b> ${w.missed.map(wrDate).map(esc).join(" · ")}`);
+  if (w.on) h.push(`Emotes known: ${wrNum(w.emotes_known)} from 7TV, BTTV and FFZ, plus all of Twitch's`);
+  $("wrHealth").innerHTML = h.join("<br>");
+  const c = [];
+  if (w.totals) {
+    const s = w.streams || {}, t = w.totals, add = (label, n) => { if (n) c.push(`<span>${label} <b>${typeof n === "number" ? wrNum(n) : esc(n)}</b></span>`); };
+    add("Twitch streams", s.twitch); add("TikTok lives", s.tiktok); add("Hours live", w.hours ? String(w.hours) : 0); add("People", w.people); add("Messages", t.messages); add("Emotes", t.emotes);
+    add("Commands", t.commands); add("Rewards redeemed", t.redemptions); add("Points spent", t.points_spent); add("Follows", t.follows); add("Subs", t.subs + t.prime_subs + t.resubs); add("Gifted subs", t.gifts); add("Subscribers now", w.subscribers);  add("Bits", t.bits); add("Raids", t.raids);
+    add("TikTok likes", t.likes); add("TikTok coins", t.coins); add("Shares", t.shares); add("Badges earned", w.badges); add("Best watch streak", w.best.watch_streak); add("Peak viewers", w.peak);
+    add("Best hype train", w.best.best_hype_level ? "level " + w.best.best_hype_level : 0); add("Opted out", w.opted_out);
+  }
+  $("wrCounts").innerHTML = c.join("");
+  const list = (title, rows) => rows && rows.length ? `<div><h3>${title}</h3><ol>${rows.join("")}</ol></div>` : "";
+  const ppl = (rows, f) => (rows || []).map(r => `<li>${esc(r.name || "?")} <span class="hint">${f(r.n)}${r.platform === "tiktok" ? " · TikTok" : ""}</span></li>`);
+  const hrs = n => n >= 3600 ? (n / 3600).toFixed(1) + " h" : Math.round(n / 60) + " min";
+  $("wrTops").innerHTML = !w.top ? "" : list("Top emotes", w.emotes.map(e => `<li>${e.url ? `<img src="${esc(e.url)}" alt="" loading="lazy"> ` : ""}${esc(e.name)} <span class="hint">${wrNum(e.n)}</span></li>`))
+    + list("Most messages", ppl(w.top.messages, wrNum)) + list("Longest watch streak", ppl(w.top.watch_streak, n => wrNum(n) + " streams")) + list("Most time watched", ppl(w.top.watch_seconds, hrs))
+    + list("Top rewards", w.rewards.map(e => `<li>${esc(e.name)} <span class="hint">${wrNum(e.n)}</span></li>`)) + list("Most rewards redeemed", ppl(w.top.redemptions, wrNum))
+    + list("Top commands", w.commands.map(e => `<li>!${esc(e.name)} <span class="hint">${wrNum(e.n)}</span></li>`)) + list("Most streamed", w.games.map(e => `<li>${esc(e.name)} <span class="hint">${hrs(e.n)}</span></li>`));
+  const sel = $("wrList"), was = sel.value;
+  sel.innerHTML = w.backups.map(b => `<option value="${esc(b.name)}">${esc(b.name.replace(/^wrapped-|\.db$/g, ""))} (${fmtSize(b.size)})</option>`).join("") || '<option value="">No backups yet</option>';
+  if (w.backups.some(b => b.name === was)) sel.value = was;
+}
+setInterval(() => { if (location.hash === "#wrapped" && !document.hidden) loadWrapped().catch(() => {}); }, 15000);
+function wrDownload(name) {
+  if (name === "") return;
+  const a = document.createElement("a");
+  a.href = "/api/wrapped/download" + (name ? "?name=" + encodeURIComponent(name) : ""); a.download = "";
+  document.body.appendChild(a); a.click(); a.remove();
+}
+async function wrRestore(file) {
+  const name = file ? file.name : $("wrList").value;
+  if (!name || !confirm(`Replace everything Wrapped has recorded with ${name}? What's there now is saved as a backup first.`)) return;
+  const opts = { method: "POST" };
+  if (file) { opts.body = new FormData(); opts.body.append("file", file); }
+  const r = await api("/api/wrapped/restore" + (file ? "" : "?name=" + encodeURIComponent(name)), opts);
+  setRes($("wrBkRes"), r.ok, r.ok ? "Restored " + name : r.error || r.result || "Couldn't restore it");
+  loadWrapped();
+}
+async function wrForget() {
+  const name = $("wrName").value.trim();
+  if (!name || !confirm(`Erase everything recorded about ${name}, on Twitch and TikTok? This can't be undone.`)) return;
+  const r = await api("/api/wrapped/forget", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name }) });
+  setRes($("wrForgetRes"), r.ok, r.result || "Couldn't do that");
+  loadWrapped();
+}
+$("wrFile").addEventListener("change", e => { const f = e.target.files[0]; e.target.value = ""; if (f) wrRestore(f); });
+
 /* ── tabs ───────────────────────────────────────────────────────────── */
 const TAB_PREVIEW = { alerts: "tv", overlay: "overlay", tiktok: "tiktok", credits: "credits", brb: "brb", vibesmas: "tv" };
 function showTab(tab) {
-  if (!TAB_PREVIEW[tab] && tab !== "setup") tab = "alerts";
+  if (!TAB_PREVIEW[tab] && tab !== "setup" && tab !== "wrapped") tab = "alerts";
+  if (tab === "wrapped") loadWrapped();
   $("tabs").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
   document.querySelectorAll("main > section[data-tab]").forEach(sec => { sec.hidden = !sec.dataset.tab.split(" ").includes(tab); });
   if (TAB_PREVIEW[tab] && TAB_PREVIEW[tab] !== pvNow) showPreview(TAB_PREVIEW[tab]);

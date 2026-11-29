@@ -47,7 +47,8 @@ class TikTokWatcher:
         shares and chat (it runs the MixItUp command chosen for them).
     """
 
-    def __init__(self, settings, alert, chat=None, stats=None, command=None):
+    def __init__(self, settings, alert, chat=None, stats=None, command=None, record=None):
+        self.record = record            # record(kind, who, **details): everything that happens (Wrapped)
         self.S = settings
         self.alert = alert
         self.chat_to = chat
@@ -189,15 +190,18 @@ class TikTokWatcher:
         self.followed = {k: t for k, t in self.followed.items() if now - t < FOLLOW_MEMORY}
         self.followed[key] = now
         self.counts["follow"] += 1
+        self.note("follow", who)
         self.run_command("follow", who)
         return self.alert({"type": "follow", "platform": "tiktok", **who, "clip": False})
 
     def like(self, who, count, total=None):
+        self.note("like", who, count=count)
         if self.stats:
             self.stats.like(who, count, total)
 
     def chat(self, who, text):
         self.counts["chat"] += 1
+        self.note("chat", who, text=text)
         self.run_command("chat", who, text=text)      # !blue and the like (text to speech skips them)
         if self.chat_to and text.strip():
             return self.chat_to(who, text)
@@ -205,6 +209,7 @@ class TikTokWatcher:
 
     def subscribe(self, who, months=0):
         self.counts["sub"] += 1
+        self.note("sub", who, months=months or 1)
         self.run_command("sub", who, months=months or 1)
         kind = "resub" if months and months > 1 else "sub"
         return self.alert({"type": kind, "platform": "tiktok", **who, "clip": False,
@@ -218,6 +223,7 @@ class TikTokWatcher:
         coins = max(0, int(coins_each)) * max(1, int(count))
         if self.stats:
             self.stats.gift(who, coins)     # every gift counts for top gifters, even small ones
+        self.note("gift", who, gift=str(name)[:40], count=max(1, int(count)), coins=coins)
         self.run_command("gift", who, gift=str(name)[:40], count=max(1, int(count)), coins=coins)
         if coins < self.S["tiktok_min_coins"]:
             return None
@@ -235,7 +241,12 @@ class TikTokWatcher:
         self.shared = {k: t for k, t in self.shared.items() if now - t < SHARE_MEMORY}
         self.shared[key] = now
         self.counts["share"] += 1
+        self.note("share", who)
         return self.run_command("share", who)
+
+    def note(self, kind, who, **details):
+        if self.record:
+            self.record(kind, who, **details)
 
     def run_command(self, kind, who, **details):
         if self.command:

@@ -218,7 +218,7 @@ async def test_connect_and_listen(client, srv, aiohttp_server, monkeypatch):
     status = srv.twitch_live.status()
     assert status["state"] == "live" and status["account"] == "vibesbyvince" and status["login"] is None
     assert ("channel.chat.message", "1") in seen["subs"] and ("channel.hype_train.begin", "1") in seen["subs"]
-    assert len(seen["subs"]) == 9 and ("channel.shoutout.create", "1") in seen["subs"]
+    assert len(seen["subs"]) == 14 and ("channel.shoutout.create", "1") in seen["subs"]
     saved = json.loads((srv.CONFIG / "twitch_login.json").read_text("utf-8"))
     assert saved["user_id"] == "100" and saved["refresh_token"] == "r1"
     assert "twitch_login" not in json.dumps(await (await client.get("/api/backup")).json())   # never in backups
@@ -231,6 +231,21 @@ async def test_connect_and_listen(client, srv, aiohttp_server, monkeypatch):
             break
         await asyncio.sleep(0.05)
     assert srv.session.data["people"]["mods"][0]["login"] == "modone"
+
+    # a login from before 2.8 isn't asked about rewards, and still gets everything else
+    newer, seen["subs"] = srv.twitch_live.auth["scopes"], []
+    srv.twitch_live.auth["scopes"] = [s for s in newer if s not in ("channel:read:redemptions", "channel:read:subscriptions")]
+    await srv.twitch_live.subscribe("sess-1")
+    assert len(seen["subs"]) == 9 and not any("channel_points" in t or "channel.subscri" in t for t, _ in seen["subs"])
+    seen["subs"] = []
+    srv.twitch_live.auth["scopes"] = [s for s in newer if s != "channel:read:redemptions"]
+    await srv.twitch_live.subscribe("sess-1")                 # one without the other
+    assert len(seen["subs"]) == 11
+    seen["subs"] = []
+    del srv.twitch_live.auth["scopes"]
+    await srv.twitch_live.subscribe("sess-1")
+    assert len(seen["subs"]) == 9
+    srv.twitch_live.auth["scopes"] = newer
 
     # an old login is renewed with the refresh token
     srv.twitch_live.auth["expires"] = 0

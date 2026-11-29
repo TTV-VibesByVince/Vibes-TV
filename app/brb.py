@@ -116,6 +116,7 @@ class BRB:
         self.clock = clock
         self.rng = rng or random.Random()
         self.on_change = None           # called after anything the screen should show changes
+        self.on_recap = None            # called with the recap and the painting (or None) when you're back
         self.on_painting = None         # called with the finished painting when you're back
         self.name = lambda: "the streamer"
         self.used = {"trivia": set(), "polls": set(), "typing": set()}     # asked this server run
@@ -150,6 +151,8 @@ class BRB:
                        game=None)
         if self.on_painting and any(self.st["canvas"]):
             self.on_painting(self.painting())
+        if self.on_recap:
+            self.on_recap(self.recap(), self.painting() if any(self.st["canvas"]) else None)
         self.changed()
         return True
 

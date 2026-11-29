@@ -11,6 +11,7 @@
 | [End credits](credits.md) | Movie-style credits with everyone from this stream and their pictures |
 | [Be right back](brb.md) | A BRB screen with a countdown, and games chat plays while you're away |
 | [Vibesmas Express](vibesmas.md) | Holiday alerts as a train across the screen, and a video when a hype train starts |
+| [Wrapped](wrapped.md) | Optional: counts your channel's year, for a Wrapped show |
 | [Text to speech](tts.md) | Optional: TikTok chat and `/tts` read aloud with Microsoft Edge voices |
 | [Lights](lights.md) | Syncing room lights to each event, with Govee Lights Controller |
 | [Make it yours](customize.md) | Editable text, colours, themes and the date schedule, backup and restore |

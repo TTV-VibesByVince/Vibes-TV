@@ -14,6 +14,7 @@ The login is kept in its own file in the config folder, never in the
 settings or backups.
 """
 import asyncio
+import collections
 import json
 import logging
 import os
@@ -29,7 +30,9 @@ HELIX_URL = "https://api.twitch.tv/helix"
 EVENTSUB_URL = "wss://eventsub.wss.twitch.tv/ws"
 # What Vibe TV asks permission for (shown on Twitch's approval screen)
 SCOPES = ["user:read:chat", "moderator:read:followers", "bits:read", "channel:read:hype_train",
-          "moderator:read:shoutouts"]
+          "moderator:read:shoutouts",
+          # for Wrapped (an older login works without these): who's in chat, channel point rewards, subscribers
+          "moderator:read:chatters", "channel:read:redemptions", "channel:read:subscriptions"]
 RETRY = (5, 300)              # seconds to wait before reconnecting: first, longest
 
 
@@ -47,6 +50,11 @@ def subscriptions(user_id):
         ("channel.hype_train.begin", ["2", "1"], me),
         ("channel.hype_train.progress", ["2", "1"], me),
         ("channel.hype_train.end", ["2", "1"], me),
+        ("channel.channel_points_custom_reward_redemption.add", ["1"], me),        # only for Wrapped
+        ("channel.channel_points_custom_reward_redemption.update", ["1"], me),     # approved, or refunded
+        ("channel.channel_points_automatic_reward_redemption.add", ["2"], me),     # Twitch's own, like highlighted messages
+        ("channel.subscribe", ["1"], me),
+        ("channel.subscription.end", ["1"], me),
     ]
 
 
@@ -132,7 +140,9 @@ class TwitchLive:
     auth_path: where the login is kept. on_event(kind, data): called for each
     event (may return a coroutine)."""
 
-    def __init__(self, settings, auth_path, on_event):
+    def __init__(self, settings, auth_path, on_event, on_raw=None):
+        self.on_raw = on_raw              # on_raw(type, event): every event as Twitch sent it (Wrapped)
+        self.seen = collections.deque(maxlen=500)      # the ids of the last messages: Twitch may send one twice
         self.S = settings
         self.path = Path(auth_path)
         self.on_event = on_event
@@ -144,6 +154,7 @@ class TwitchLive:
         self.state, self.detail = ("off", "") if not self.auth else ("starting", "")
         self.last_event = None
         self.subscribed = []
+        self.missing, self.revoked = {}, {}            # event type -> why Twitch won't (or stopped) sending it
 
     # ── the saved login ──
     def load(self):
@@ -174,6 +185,9 @@ class TwitchLive:
     def status(self):
         return {"state": self.state, "detail": self.detail,
                 "account": self.auth.get("login") if self.auth else None,
+                "rewards": bool(self.auth and "channel:read:redemptions" in (self.auth.get("scopes") or [])),
+                "subscribers": bool(self.auth and "channel:read:subscriptions" in (self.auth.get("scopes") or [])),
+                "chatters": bool(self.auth and "moderator:read:chatters" in (self.auth.get("scopes") or [])),
                 "login": dict(self.login) if self.login else None,
                 "events": len(self.subscribed), "last_event": self.last_event}
 
@@ -260,6 +274,14 @@ class TwitchLive:
             await self.refresh()
         return self.auth["access_token"]
 
+    async def get(self, path, params):
+        """Ask Twitch something as you (GET)."""
+        headers = {"Client-Id": self.S["twitch_client_id"], "Authorization": f"Bearer {await self.token()}"}
+        async with self.client().get(f"{HELIX_URL}/{path}", params=params, headers=headers,
+                                     timeout=aiohttp.ClientTimeout(total=15)) as r:
+            r.raise_for_status()
+            return await r.json(content_type=None)
+
     async def disconnect(self):
         await self.stop()
         if self.login_task:
@@ -342,18 +364,26 @@ class TwitchLive:
                         await self.subscribe(sess["id"])
                     self.set_state("live", "@" + self.auth.get("login", ""))
                 elif mtype == "notification":
+                    mid = meta.get("message_id")
+                    if mid and mid in self.seen:
+                        continue
+                    self.seen.append(mid)
                     await self.handle(meta.get("subscription_type", ""), payload.get("event") or {})
                 elif mtype == "session_reconnect":
                     return payload.get("session", {}).get("reconnect_url")
                 elif mtype == "revocation":
+                    self.revoked[meta.get("subscription_type") or "?"] = str(payload.get("subscription", {}).get("status"))[:80]
                     log.warning("twitch stopped sending %s: %s", meta.get("subscription_type"),
                                 payload.get("subscription", {}).get("status"))
 
     async def subscribe(self, session_id):
         token = await self.token()
         headers = {"Client-Id": self.S["twitch_client_id"], "Authorization": f"Bearer {token}"}
-        done, missing = [], []
+        done, missing, refused = [], [], {}
+        can = self.status()
         for sub_type, versions, condition in subscriptions(self.auth["user_id"]):
+            if ("channel_points" in sub_type and not can["rewards"]) or ("channel.subscri" in sub_type and not can["subscribers"]):
+                continue                # an older login: asking anyway could look like the whole login was refused
             for version in versions:
                 body = {"type": sub_type, "version": version, "condition": condition,
                         "transport": {"method": "websocket", "session_id": session_id}}
@@ -366,12 +396,15 @@ class TwitchLive:
                     reason = (await r.json(content_type=None)).get("message", r.status)
             else:
                 missing.append(f"{sub_type} ({reason})")
-        self.subscribed = done
+                refused[sub_type] = str(reason)[:120]
+        self.subscribed, self.missing, self.revoked = done, refused, {}
         if missing:
             log.warning("twitch: couldn't listen to %s", ", ".join(missing))
 
     async def handle(self, sub_type, event):
         self.last_event = int(time.time())
+        if self.on_raw:
+            self.on_raw(sub_type, event)
         for kind, data in translate(sub_type, event):
             try:
                 result = self.on_event(kind, data)
