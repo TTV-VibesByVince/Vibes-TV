@@ -14,6 +14,7 @@ The login is kept in its own file in the config folder, never in the
 settings or backups.
 """
 import asyncio
+import collections
 import json
 import logging
 import os
@@ -29,7 +30,8 @@ HELIX_URL = "https://api.twitch.tv/helix"
 EVENTSUB_URL = "wss://eventsub.wss.twitch.tv/ws"
 # What Vibe TV asks permission for (shown on Twitch's approval screen)
 SCOPES = ["user:read:chat", "moderator:read:followers", "bits:read", "channel:read:hype_train",
-          "moderator:read:shoutouts"]
+          "moderator:read:shoutouts",
+          "moderator:read:chatters"]      # who's in chat, for Wrapped's watch time (optional: an older login works without it)
 RETRY = (5, 300)              # seconds to wait before reconnecting: first, longest
 
 
@@ -132,7 +134,9 @@ class TwitchLive:
     auth_path: where the login is kept. on_event(kind, data): called for each
     event (may return a coroutine)."""
 
-    def __init__(self, settings, auth_path, on_event):
+    def __init__(self, settings, auth_path, on_event, on_raw=None):
+        self.on_raw = on_raw              # on_raw(type, event): every event as Twitch sent it (Wrapped)
+        self.seen = collections.deque(maxlen=500)      # the ids of the last messages: Twitch may send one twice
         self.S = settings
         self.path = Path(auth_path)
         self.on_event = on_event
@@ -174,6 +178,7 @@ class TwitchLive:
     def status(self):
         return {"state": self.state, "detail": self.detail,
                 "account": self.auth.get("login") if self.auth else None,
+                "chatters": bool(self.auth and "moderator:read:chatters" in (self.auth.get("scopes") or [])),
                 "login": dict(self.login) if self.login else None,
                 "events": len(self.subscribed), "last_event": self.last_event}
 
@@ -260,6 +265,14 @@ class TwitchLive:
             await self.refresh()
         return self.auth["access_token"]
 
+    async def get(self, path, params):
+        """Ask Twitch something as you (GET)."""
+        headers = {"Client-Id": self.S["twitch_client_id"], "Authorization": f"Bearer {await self.token()}"}
+        async with self.client().get(f"{HELIX_URL}/{path}", params=params, headers=headers,
+                                     timeout=aiohttp.ClientTimeout(total=15)) as r:
+            r.raise_for_status()
+            return await r.json(content_type=None)
+
     async def disconnect(self):
         await self.stop()
         if self.login_task:
@@ -342,6 +355,10 @@ class TwitchLive:
                         await self.subscribe(sess["id"])
                     self.set_state("live", "@" + self.auth.get("login", ""))
                 elif mtype == "notification":
+                    mid = meta.get("message_id")
+                    if mid and mid in self.seen:
+                        continue
+                    self.seen.append(mid)
                     await self.handle(meta.get("subscription_type", ""), payload.get("event") or {})
                 elif mtype == "session_reconnect":
                     return payload.get("session", {}).get("reconnect_url")
@@ -372,6 +389,8 @@ class TwitchLive:
 
     async def handle(self, sub_type, event):
         self.last_event = int(time.time())
+        if self.on_raw:
+            self.on_raw(sub_type, event)
         for kind, data in translate(sub_type, event):
             try:
                 result = self.on_event(kind, data)

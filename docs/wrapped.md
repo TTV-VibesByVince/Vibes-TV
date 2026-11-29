@@ -1,0 +1,79 @@
+# Wrapped
+
+Counts a year of your channel as it happens, so you can make a Wrapped show
+at the end of it. This version records; the show comes later. It's off until
+you switch it on, in Settings > **Wrapped**.
+
+## Before you switch it on
+
+You'd be keeping information about your viewers for a year, so:
+
+- **Tell them.** The Wrapped tab has a notice to copy into your channel
+  panels or a timed chat message.
+- **Anyone can leave.** `!wrapped off` in your Twitch or TikTok chat erases
+  everything about that person, in the backups too, and they aren't recorded
+  again unless they type `!wrapped on`. The channel's totals stay, without
+  them. You can also erase someone by name on the Wrapped tab. A copy you
+  downloaded earlier still has them: delete it or download a new one.
+- **Read Twitch's
+  [Developer Agreement](https://legal.twitch.com/en/legal/developer-agreement/).**
+  It limits how long apps may keep data from Twitch, and asks for viewers'
+  consent and a privacy notice. You run this copy of Vibe TV with your own
+  Twitch app, so following it is up to you.
+
+## Start
+
+1. Connect Twitch on the **Setup** tab. If you connected before version 2.8,
+   disconnect and connect again: it asks for one new permission, to see who's
+   in chat. Without it, viewers who don't talk aren't counted.
+2. Put your bots in **Credits > Never put these in the credits**. The same
+   list keeps them out of Wrapped.
+3. Switch on **Record my year** and save. The count starts then. Switching it
+   off pauses it and keeps everything.
+
+Set `TZ` in your container to your time zone
+([Install](install.md)), or days and hours are counted in UTC.
+
+## What's recorded
+
+Totals for each person, each stream and each day. **Never what people say.**
+
+| | |
+| --- | --- |
+| Streams | When, how long, categories, peak and average viewers |
+| Chat | Messages, replies, commands, the hour of day, the first message of each stream |
+| Emotes | Twitch's own, 7TV, BTTV and FFZ: how often, and in how many messages |
+| Watching | Minutes in chat, talking or not (Twitch) |
+| Streaks | The highest watch streak each person shares. Twitch only sends it when they share it. |
+| Badges | The first time each badge appears beside someone's name. Ones they had the first time Vibe TV saw them don't count as earned. |
+| Support | Follows, subs, months, gifted subs, bits, raids, hype trains, shoutouts, modiversaries |
+| TikTok LIVE | Likes, gifts and coins, follows, subs, shares, messages, commands |
+| Vibe TV | MixItUp commands run from TikTok, Be right back recaps and paintings, Vibesmas trains |
+
+TikTok and Twitch accounts can't be matched, so someone on both counts as two
+people. The test buttons, your bots, and other channels' messages in a shared
+chat aren't recorded.
+
+If you go live again within 45 minutes, it counts as the same stream.
+
+7TV, BTTV and FFZ are asked for your channel's emotes every hour, with your
+channel's public Twitch ID.
+
+## Keeping it safe
+
+- It's one file, `wrapped.db` in the config folder: about 15 MB for a busy
+  year. It saves every 10 seconds.
+- A copy is made every night after 5 AM in `config/wrapped-backups`: the last
+  7 nights, and one a month for a year.
+- Those are on the same drive. **Download a copy** now and then and keep it
+  somewhere else. It's a list of your viewers, so keep it private.
+- **Restore** saves what's there now as a backup first. People who opted out
+  stay out.
+- If the file is ever damaged, Vibe TV stops recording and says so, and never
+  overwrites it. Restore a backup.
+- Set a [settings page password](install.md), so nobody else on your network
+  can download it.
+
+What happens while Vibe TV is off, or Twitch is disconnected, can't be
+recovered. The Wrapped tab lists streams it missed (from your VODs), and says
+when something needs a look.

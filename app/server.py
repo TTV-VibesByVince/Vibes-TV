@@ -39,6 +39,8 @@ import logging
 import os
 import random
 import re
+import shutil
+import sqlite3
 import time
 from pathlib import Path
 from urllib.parse import unquote
@@ -51,13 +53,14 @@ from brb import BRB, GAMES as BRB_GAMES, MODES as BRB_MODES
 from brb_banks import DEFAULT_POLLS, DEFAULT_TRIVIA, DEFAULT_TYPING
 import vibesmas
 import mixitup
+import wrapped
 from tiktok import TikTokWatcher
 from session import SECTIONS as CREDIT_SECTIONS, Session
 from tiktok_stats import TikTokStats
 from twitch_live import TwitchLive
 from tts import VOICE_RE, Speaker
 
-VERSION = "2.7"
+VERSION = "2.8"
 
 BASE = Path(__file__).parent
 STATIC = BASE / "static"
@@ -223,6 +226,7 @@ SCHEMA = {
     "vibesmas_hype_video":  (str,   ""),          # a video in media/ for the TV when a hype train starts ("" = none)
     "vibesmas_hype_overlay_video": (str, ""),     # a see-through video (keyed .webm) for the stream overlay ("" = none)
     "vibesmas_hype_volume": (float, 0.5),
+    "wrapped_on":           (bool,  False),       # record the year for Wrapped (wrapped.py)
 }
 SECRET_KEYS = {"twitch_client_secret", "tiktok_sign_key"}
 TIKTOK_USER_RE = re.compile(r"^[A-Za-z0-9._]{2,24}$")
@@ -1324,6 +1328,8 @@ class TV:
         out["secs"] = secs
         if kind in vibesmas.TRAIN_KINDS:
             out["train"] = vibesmas.train_for(kind, payload)
+            if vibesmas_on() and not ev.get("test") and ev.get("user") != "tiktok_tester":
+                rec.record("train", kind)
         return out
 
     async def play(self, screen, ev, prep):
@@ -1523,7 +1529,9 @@ async def twitch_event(kind, d):
     session.record(kind, payload)
 
 
-twitch_live = TwitchLive(S, CONFIG / "twitch_login.json", lambda kind, d: twitch_event(kind, d))
+rec = wrapped.Recorder(S, CONFIG / "wrapped.db", lambda: credits_ignored(S["credits_ignore"]))
+twitch_live = TwitchLive(S, CONFIG / "twitch_login.json", lambda kind, d: twitch_event(kind, d),
+                         on_raw=lambda kind, ev: rec.record("twitch", kind, ev))
 brb = BRB(S)
 BRB_SHOWN = {"tv": False}
 
@@ -1595,13 +1603,87 @@ def hook_up():
     brb.on_change = brb_changed
     brb.on_painting = session.painting
     brb.name = brb_name
+    brb.on_recap = lambda recap, painting: rec.record("brb", recap, painting)
 
 
 hook_up()
 mixit = mixitup.MixItUp(S, lambda: tv.session)
 tiktok = TikTokWatcher(S, lambda ev: tv.dispatch(ev, limit=True),
                        chat=lambda who, text: speaker.say(text, who["display"], source="tiktok"),
-                       stats=tiktok_stats, command=lambda *a, **k: mixit.trigger(*a, **k))
+                       stats=tiktok_stats, command=lambda *a, **k: mixit.trigger(*a, **k),
+                       record=lambda *a, **k: rec.record("tiktok", *a, **k))
+mixit.on_run = lambda kind: rec.record("command_ran", kind)
+
+
+# ── Wrapped: recording the year ──────────────────────────────────────────
+
+async def fetch_json(url):
+    async with tv.session.get(url, timeout=aiohttp.ClientTimeout(total=20)) as r:
+        if r.status == 404:
+            return None
+        r.raise_for_status()
+        return await r.json(content_type=None)
+
+
+async def wrapped_tick(now, due):
+    """Every 10 seconds: save, and whatever is due (due: task -> when next)."""
+    def is_due(what, every):
+        if now < due.get(what, 0):
+            return False
+        due[what] = now + every
+        return True
+
+    async def attempt(what, coro):
+        try:
+            await coro
+            rec.trouble.pop(what, None)
+        except Exception as e:
+            rec.trouble[what] = f"{what}: {type(e).__name__}: {e}"[:200]
+            log.warning("wrapped: %s", rec.trouble[what])
+
+    if is_due("check", 60):
+        auth = twitch_live.auth
+        if auth and S["twitch_client_id"]:
+            if is_due("emotes", 3600):
+                await attempt("emote lists", rec.load_emotes(fetch_json, auth["user_id"]))
+            await attempt("live check", rec.poll_twitch(twitch_live.get, auth["user_id"], "moderator:read:chatters" in (auth.get("scopes") or [])))
+            if is_due("missed", 6 * 3600):
+                await attempt("missed streams", rec.find_missed(twitch_live.get, auth["user_id"]))
+        room = tiktok_stats.data.get("room")
+        if tiktok.state == "live" and room:
+            rec.record("went_live", "tiktok", room)
+            rec.record("check", "tiktok", True, int(tiktok_stats.data.get("viewers") or 0))
+        else:
+            rec.record("check", "tiktok", False)
+    rec.commit()
+    if rec.db and rec.to_purge:
+        rec.to_purge = False
+        await asyncio.to_thread(rec.purge_backups, rec.opted_out())
+    hour = time.localtime().tm_hour
+    if rec.db and rec.backed_up != rec.day() and (hour >= 5 or not rec.backup_files()):
+        if (rec.backups / f"wrapped-{rec.day()}.db").exists():
+            rec.backed_up = rec.day()
+        elif is_due("backup", 900):
+            await attempt("backup", asyncio.to_thread(rec.backup))
+
+
+async def wrapped_ticker():
+    due = {}
+    while True:
+        try:
+            if rec.on and rec.open():
+                await wrapped_tick(time.time(), due)
+        except Exception as e:
+            log.warning("wrapped: %s", e)
+        await asyncio.sleep(10)
+
+
+def wrapped_sync():
+    """After the settings change: the first time it's on, the count starts."""
+    if rec.on:
+        rec.start()
+    else:
+        rec.commit()
 
 
 # ── helpers ──────────────────────────────────────────────────────────────
@@ -2155,6 +2237,7 @@ async def api_restore(request):
     if screen_info() != before:
         await tv.broadcast({"type": "logo_src", **screen_info()})
     tiktok.reconfigure()
+    wrapped_sync()
     return web.json_response({"ok": True, "notes": notes, "restored": len(settings)})
 
 
@@ -2171,6 +2254,7 @@ async def api_settings(request):
     if after != before:
         await tv.broadcast({"type": "logo_src", **after})
     tiktok.reconfigure()
+    wrapped_sync()
     if "credits_ignore" in (body if isinstance(body, dict) else {}) and session.on_change:
         session.on_change()                     # open credits pages drop anyone just put on the list
     if {"twitch_client_id", "twitch_client_secret"} & set(body if isinstance(body, dict) else {}):
@@ -2308,6 +2392,69 @@ async def api_test_tiktok(request):
     return queued(tv.dispatch(ev))
 
 
+async def api_wrapped(request):
+    rec.commit()
+    return web.json_response({**rec.summary(), "twitch": twitch_live.state, "chatters": twitch_live.status()["chatters"],
+                              "tiktok": bool(S["tiktok_enabled"])})
+
+
+async def api_wrapped_download(request):
+    """A fresh copy of the whole recording, or ?name= one of the saved backups."""
+    name = request.query.get("name")
+    if name:
+        path = next((f for f in rec.backup_files() if f.name == name), None)
+        if not path:
+            raise web.HTTPNotFound(text="No such backup")
+    else:
+        if not rec.path.exists() or not rec.open():
+            raise web.HTTPNotFound(text="Nothing recorded yet")
+        rec.commit()
+        path = await asyncio.to_thread(rec.copy_to, CACHE / "wrapped-download.db")
+        name = f"wrapped-{rec.day()}.db"
+    return web.FileResponse(path, headers={"Content-Disposition": f'attachment; filename="{name}"', "Cache-Control": "no-store"})
+
+
+async def api_wrapped_restore(request):
+    """Put back a backup: an uploaded file, or ?name= one of the saved ones."""
+    tmp = CONFIG / "wrapped-restore.part"
+    try:
+        if request.query.get("name"):
+            path = next((f for f in rec.backup_files() if f.name == request.query["name"]), None)
+            if not path:
+                return web.json_response({"ok": False, "error": "No such backup"})
+            shutil.copy(path, tmp)
+        else:
+            reader = await request.multipart()
+            field = await reader.next()
+            while field is not None and field.name != "file":
+                field = await reader.next()
+            if field is None:
+                return web.json_response({"ok": False, "error": "No file"})
+            size = 0
+            with open(tmp, "wb") as f:
+                while chunk := await field.read_chunk(1024 * 1024):
+                    size += len(chunk)
+                    if size > MAX_UPLOAD:
+                        raise web.HTTPRequestEntityTooLarge(max_size=MAX_UPLOAD, actual_size=size)
+                    f.write(chunk)
+        wrong = rec.restore(tmp)
+        if not wrong and rec.on:
+            rec.start()
+        return web.json_response({"ok": not wrong, "error": wrong})
+    except (OSError, sqlite3.Error) as e:
+        log.warning("wrapped restore: %s", e)
+        return web.json_response({"ok": False, "error": f"Couldn't restore it: {e}"})
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+async def api_wrapped_forget(request):
+    """Erase one person and stop recording them (the same as them typing !wrapped off)."""
+    body = await request.json()
+    found = rec.remove(str(body.get("name") or "")) if rec.path.exists() and rec.open() else 0
+    return web.json_response({"ok": bool(found), "result": f"Erased {found}, and they won't be recorded again" if found else "Nobody by that name has been recorded"})
+
+
 async def api_mixitup_commands(request):
     """MixItUp's commands, for the TikTok tab's pickers (?fresh=1 skips the 30 s cache)."""
     try:
@@ -2330,6 +2477,8 @@ async def on_startup(app):
     app["brb"] = asyncio.create_task(brb_ticker())
     app["brb_physics"] = asyncio.create_task(brb_physics())
     twitch_live.reconfigure()
+    wrapped_sync()
+    app["wrapped"] = asyncio.create_task(wrapped_ticker())
     log.info("Vibe TV v%s on :%d (twitch api: %s, logo: %s, admin password: %s)",
              VERSION, PORT, tv.twitch.enabled, logo_url() or "none", "on" if ADMIN_PASSWORD else "off")
 
@@ -2341,8 +2490,10 @@ async def on_cleanup(app):
     app["tts"].cancel()
     app["brb"].cancel()
     app["brb_physics"].cancel()
+    app["wrapped"].cancel()
     await tiktok.stop()
     await twitch_live.stop()
+    rec.close()
     tiktok.config = None
     await tv.session.close()
 
@@ -2399,6 +2550,10 @@ def make_app():
     app.router.add_post("/api/test/twitch", api_test_twitch)
     app.router.add_post("/api/test/tiktok", api_test_tiktok)
     app.router.add_get("/api/mixitup/commands", api_mixitup_commands)
+    app.router.add_get("/api/wrapped", api_wrapped)
+    app.router.add_get("/api/wrapped/download", api_wrapped_download)
+    app.router.add_post("/api/wrapped/restore", api_wrapped_restore)
+    app.router.add_post("/api/wrapped/forget", api_wrapped_forget)
     app.router.add_get("/api/tts/voices", api_tts_voices)
     app.router.add_post("/api/twitch/connect", api_twitch_connect)
     app.router.add_post("/api/twitch/disconnect", api_twitch_disconnect)

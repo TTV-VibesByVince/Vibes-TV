@@ -13,6 +13,8 @@ to vote for one or suggest your own.
   strobe, instead of only a colour.
 - **Sounds**: upload a sound for each event type.
 
+- **The Wrapped show** and `!wrapped` cards, from the year recorded by 2.8.
+
 ## Later
 
 - **Scenes**: several logos on rotation, and `starting soon` and `ending`
@@ -40,6 +42,7 @@ to vote for one or suggest your own.
 - **TikTok to MixItUp** (2.5): TikTok follows, subs, gifts and shares run MixItUp commands.
 - **TikTok chat commands** (2.6): `!blue` in TikTok chat runs a MixItUp command.
 - **Commands overlay** (2.7): your chat commands on stream, taking turns.
+- **Wrapped recorder** (2.8): counts the year as it happens.
 - **Transparent overlay mode** (1.5): the same alerts as an OBS Browser
   Source at `/overlay`, with its own queue and a TV / overlay / both choice
   per alert type. See [Stream overlay](docs/overlay.md).
