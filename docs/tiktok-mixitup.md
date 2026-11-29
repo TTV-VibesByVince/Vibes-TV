@@ -64,6 +64,40 @@ them. Text to speech never reads messages that start with `!`.
 it in TikTok chat, and says whether it ran, or why not (not saved yet,
 cooling down). It runs the real command.
 
+## Commands overlay
+
+`/tiktok/commands` shows your chat commands on your stream, see-through, as
+its own browser source or layer. It comes in two styles:
+
+| Address | Style | Source size |
+| --- | --- | --- |
+| `/tiktok/commands` | The one picked in the settings | |
+| `/tiktok/commands?style=panel` | **Slim panel**: your Twitch name, your lines, and a few commands that light up in turn | about 460 x 420 |
+| `/tiktok/commands?style=ribbon` | **Ribbon**: one line with your Twitch name on a tag above it; commands slide past one at a time | about 740 x 170 |
+
+You can use both at once, like the panel on TikTok and the ribbon on Twitch.
+Make the source bigger if you raise the size.
+
+Settings > TikTok > **Commands overlay**:
+
+- **Your own lines**: one each, like `Follow = Lightshow`. The first has a
+  heart and always shows. The panel shows the others under it; on the ribbon
+  they take turns with the commands.
+- **Lightning** traces that first line every 5 seconds, in the border's color.
+  Change how often, or turn it off.
+- Your Twitch name (type it the way you want it to look), how long each
+  command is up, how many the panel shows, the size, how dark it is, a rainbow
+  cycle, and whether it hides while you're not live on TikTok.
+
+Under **Chat commands**, type what each one does ("Blue lights") and untick
+**Show** to leave one off. **Auto color** takes the color from the command's
+name or what it does (`!blue`, "Blue lights"); with no color in it, it gets
+the purple, pink and cyan mix. Saved changes appear right away.
+
+The address can override some of these for one source: `&per=1`,
+`&seconds=4`, `&scale=1.2`, `&opacity=0.4`, `&hide=1`, `&lightning=0`. With
+`&sample=1` it shows made-up commands if you haven't set any up.
+
 ## Set it up
 
 ### 1. Turn on MixItUp's Developer API

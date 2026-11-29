@@ -57,7 +57,7 @@ from tiktok_stats import TikTokStats
 from twitch_live import TwitchLive
 from tts import VOICE_RE, Speaker
 
-VERSION = "2.6"
+VERSION = "2.7"
 
 BASE = Path(__file__).parent
 STATIC = BASE / "static"
@@ -154,7 +154,19 @@ SCHEMA = {
     "mixitup_url":          (str,   ""),          # MixItUp's Developer API as the NAS sees it, e.g. http://<PC>:8912
     "tiktok_commands":      (dict,  {}),          # follow / sub / gift / share -> MixItUp command id
     "tiktok_command_gift_coins": (float, 1.0),    # smaller gifts (coins, combo total) don't run the gift command
-    "tiktok_chat_commands": (list,  []),          # [{"trigger": "blue", "id": command id, "cooldown": seconds}]
+    "tiktok_chat_commands": (list,  []),          # [{"trigger": "blue", "id": command id, "cooldown": seconds, "label", "show"}]
+    # the commands overlay (/tiktok/commands)
+    "tiktok_cmds_style":    (str,   "panel"),     # panel | ribbon
+    "tiktok_cmds_name":     (str,   ""),          # the Twitch name on it ("" = none)
+    "tiktok_cmds_lines":    (str,   ""),          # your own lines, "Follow = Lightshow", one a line
+    "tiktok_cmds_per":      (float, 3.0),         # how many at a time (panel)
+    "tiktok_cmds_seconds":  (float, 3.0),         # each command's turn
+    "tiktok_cmds_lightning": (bool, True),        # lightning around the first of your own lines
+    "tiktok_cmds_lightning_seconds": (float, 5.0),
+    "tiktok_cmds_rainbow":  (bool,  False),
+    "tiktok_cmds_scale":    (float, 1.0),
+    "tiktok_cmds_opacity":  (float, 0.58),
+    "tiktok_cmds_hide_offline": (bool, False),
     # Text to speech (optional): TikTok chat and /tts read aloud with Edge voices
     "tts_enabled":          (bool,  False),
     "tts_tiktok_chat":      (bool,  True),        # read TikTok LIVE chat (when TikTok is on too)
@@ -220,6 +232,8 @@ LIMITS = {"card_seconds": (2, 60), "raid_seconds": (4, 60),
           "sub_seconds": (3, 60), "bits_seconds": (3, 60), "welcome_seconds": (2, 30),
           "streak_seconds": (3, 60), "modiversary_seconds": (4, 60), "gigantify_seconds": (3, 60),
           "overlay_scale": (0.5, 2), "overlay_opacity": (0.2, 1), "overlay_seconds": (2, 30), "overlay_darken": (0, 0.9),
+          "tiktok_cmds_per": (1, 8), "tiktok_cmds_seconds": (1.5, 60), "tiktok_cmds_lightning_seconds": (2, 120), "tiktok_cmds_scale": (0.5, 3),
+          "tiktok_cmds_opacity": (0, 1),
           "tiktok_min_coins": (0, 1000000), "tiktok_command_gift_coins": (0, 1000000),
           "tts_rate": (-50, 100), "tts_volume": (0, 1), "tts_max_chars": (20, 300), "tts_cooldown": (0, 600),
           "tiktok_widget_count": (1, 10), "tiktok_widget_scale": (0.5, 2), "tiktok_widget_opacity": (0.2, 1),
@@ -570,6 +584,12 @@ class Settings:
             if key == "tts_blocked" and len(val) > 4000:
                 errors.append("tts_blocked: too long")
                 continue
+            if key == "tiktok_cmds_style" and val not in ("panel", "ribbon"):
+                errors.append("tiktok_cmds_style: panel or ribbon")
+                continue
+            if (key == "tiktok_cmds_name" and len(val) > 40) or (key == "tiktok_cmds_lines" and len(val) > 1000):
+                errors.append(f"{key}: too long")
+                continue
             if key == "mixitup_url" and val and not mixitup.URL_RE.match(val.strip()):
                 errors.append("mixitup_url: an address like http://192.168.1.20:8912")
                 continue
@@ -630,7 +650,8 @@ def overlay_info():
 def screen_info():
     """Sent to every screen on connect and whenever these settings change.
     The TV uses the logo part; the overlay uses the overlay part."""
-    return {**logo_info(), "overlay": overlay_info(), "widgets": widget_info(), "credits": credits_info(),
+    return {**logo_info(), "overlay": overlay_info(), "widgets": widget_info(), "commands": commands_info(),
+            "credits": credits_info(),
             "vibesmas": vibesmas_info()}
 
 
@@ -650,6 +671,17 @@ def hype_video(screen="tv"):
         return None
     secs = vibesmas.video_seconds(p) or 9
     return {"src": f"/media/{p.name}", "seconds": min(30.0, secs), "volume": S["vibesmas_hype_volume"]}
+
+
+def commands_info():
+    """What the /tiktok/commands overlay shows (words only, no MixItUp ids)."""
+    return {"style": S["tiktok_cmds_style"], "name": S["tiktok_cmds_name"], "lines": mixitup.overlay_lines(S["tiktok_cmds_lines"]),
+            "lightning": S["tiktok_cmds_lightning"], "lightning_seconds": S["tiktok_cmds_lightning_seconds"],
+            "rainbow": S["tiktok_cmds_rainbow"], "per": int(S["tiktok_cmds_per"]), "seconds": S["tiktok_cmds_seconds"],
+            "scale": S["tiktok_cmds_scale"], "opacity": S["tiktok_cmds_opacity"],
+            "hide_offline": S["tiktok_cmds_hide_offline"],
+            "commands": [{"left": "!" + r["trigger"], "right": r.get("label", ""), "color": r.get("color", "")}
+                         for r in S["tiktok_chat_commands"] if r.get("show", True)]}
 
 
 def widget_info():
@@ -1618,9 +1650,11 @@ async def credits_page(request):
 
 
 async def tiktok_widget(request):
-    """/tiktok/likes, /tiktok/likers, /tiktok/gifters, /tiktok/combined"""
+    """/tiktok/likes, /tiktok/likers, /tiktok/gifters, /tiktok/combined, /tiktok/commands"""
+    if request.match_info["kind"] == "commands":
+        return web.FileResponse(STATIC / "commands.html", headers={"Cache-Control": "no-cache"})
     if request.match_info["kind"] not in ("likes", "likers", "gifters", "combined"):
-        raise web.HTTPNotFound(text="use /tiktok/likes, /tiktok/likers, /tiktok/gifters or /tiktok/combined")
+        raise web.HTTPNotFound(text="use /tiktok/likes, /tiktok/likers, /tiktok/gifters, /tiktok/combined or /tiktok/commands")
     return web.FileResponse(STATIC / "tiktok.html", headers={"Cache-Control": "no-cache"})
 
 

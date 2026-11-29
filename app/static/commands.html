@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vibe TV commands overlay</title>
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" href="/static/icon/icon.svg" type="image/svg+xml">
+<link href="/static/fonts/fonts.css?v=2.7" rel="stylesheet">
+<style>
+  /* /tiktok/commands: your chat commands on stream, as a slim panel or a ribbon.
+     The border takes the color of the command that's up, and lightning in that
+     color traces your first line ("Follow = Lightshow") every few seconds.
+     See-through; sized in pixels from the top-left corner. */
+  @property --c1 { syntax: "<color>"; inherits: true; initial-value: #a855f7; }
+  @property --c2 { syntax: "<color>"; inherits: true; initial-value: #ec4899; }
+  @property --c3 { syntax: "<color>"; inherits: true; initial-value: #22d3ee; }
+  :root { --op: .58; --s: 1; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: transparent; overflow: hidden; }
+  #root { position: absolute; left: 14px; top: 14px; transform: scale(var(--s)); transform-origin: 0 0; font-family: "Poppins", "Outfit", sans-serif; transition: opacity .6s; }
+  #root.away { opacity: 0; }
+  .w { position: relative; color: #fff; transition: --c1 .7s, --c2 .7s, --c3 .7s; }
+  #root.rainbow .w { animation: hue 8s linear infinite; }
+  @keyframes hue { to { filter: hue-rotate(360deg); } }
+  .ring { position: relative; overflow: hidden; }
+  .ring::before { content: ""; position: absolute; inset: 0; padding: 4px; border-radius: inherit; pointer-events: none; z-index: 3;
+    background: linear-gradient(90deg, var(--c1), var(--c2), var(--c3), var(--c1)) 0 0 / 300% 100%; animation: flow 5s linear infinite;
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+  @keyframes flow { to { background-position: -300% 0; } }
+  .fill { background: rgba(8, 5, 14, var(--op)); }
+  .sh { text-shadow: 0 2px 5px rgba(0, 0, 0, .75); }
+  .twi { flex: none; }
+  .twi path { fill: #a855f7; }
+  .swap { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .swap > * { grid-area: 1 / 1; min-width: 0; transition: opacity .3s, transform .55s cubic-bezier(.16, 1, .3, 1), filter .4s; }
+  .swap > :not(.on) { opacity: 0; transform: translateY(16px); filter: blur(7px); }
+  .fo { display: inline-flex; align-items: center; gap: 10px; transition: text-shadow .25s; min-width: 0; }
+  .fo svg { flex: none; width: 1.04em; height: 1.04em; fill: #ff6fae; }
+  .zap .fo { text-shadow: 0 0 12px var(--c1), 0 0 26px var(--c2), 0 2px 5px rgba(0, 0, 0, .75); }
+  canvas.bolt { position: absolute; z-index: 8; pointer-events: none; }
+
+  /* the slim panel */
+  .panel { width: 430px; border-radius: 26px; }
+  .panel .head { display: flex; align-items: center; gap: 12px; padding: 13px 20px 11px; background: #07040c; }
+  .panel .head .twi { width: 34px; height: 34px; }
+  .panel .name { flex: 1; min-width: 0; font-weight: 700; font-size: 32px; line-height: 1.2; color: #d8b4fe; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .panel .body { padding: 8px 12px 13px; }
+  .panel .body:first-child { padding-top: 14px; }
+  .panel .foll { font-weight: 700; font-size: 26px; line-height: 1.3; padding: 4px 10px 6px; overflow-wrap: anywhere; }
+  .panel .foll + .foll { font-size: 22px; padding-top: 0; }
+  .panel .ln { display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 4px 14px; border-radius: 23px; font-weight: 600; font-size: 23px; line-height: 1.15; transition: background .5s; }
+  .panel .ln.lit { background: color-mix(in srgb, var(--k) 52%, rgba(8, 5, 14, .75)); }
+  .panel .ln i { flex: none; width: 15px; height: 15px; border-radius: 50%; background: var(--k); }
+  .panel .ln b { flex: none; font-weight: 700; min-width: 108px; max-width: 56%; overflow-wrap: anywhere; }
+  .panel .ln span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+
+  /* the ribbon, with the name on a tag above it */
+  .ribbon { width: 708px; }
+  .ribbon .tab { display: flex; align-items: center; gap: 9px; width: max-content; max-width: 100%; margin: 0 0 6px; padding: 5px 16px 5px 12px; border-radius: 14px; background: #07040c; color: #d8b4fe;
+    font-weight: 700; font-size: 28px; line-height: 1.35; white-space: nowrap; }
+  .ribbon .tab .twi { width: 29px; height: 29px; }
+  .ribbon .strip { display: flex; align-items: center; height: 80px; border-radius: 22px; }
+  .ribbon .tile { position: relative; z-index: 1; flex: none; width: 80px; height: 80px; display: grid; place-items: center; background: #07040c; }
+  .ribbon .tile svg { width: 52%; height: 52%; animation: pulse 1.6s ease-in-out infinite alternate; }
+  .ribbon .tile path { fill: var(--c1); }
+  @keyframes pulse { to { transform: scale(1.09); } }
+  .ribbon .always { flex: none; display: flex; align-items: center; max-width: 60%; padding: 0 16px; font-weight: 700; font-size: 24px; white-space: nowrap; }
+  .ribbon .always.div::after { content: ""; flex: none; width: 2px; height: 36px; margin-left: 18px; background: rgba(255, 255, 255, .35); }
+  .ribbon .swap { flex: 1; min-width: 0; padding-right: 22px; overflow: hidden; }
+  .ribbon .tile + .swap { padding-left: 18px; }
+  .ribbon .swap { align-items: center; }
+  .ribbon .it.two { flex-direction: column; align-items: flex-start; gap: 0; line-height: 1.15; }
+  .ribbon .it.two span { max-width: 100%; font-size: .9em; }
+  .ribbon .always.two { white-space: normal; line-height: 1.15; max-width: 46%; }
+  .ribbon .it { display: flex; align-items: baseline; gap: .36em; font-weight: 700; font-size: 30px; line-height: 1.3; white-space: nowrap; overflow: hidden; }
+  .ribbon .it span { font-weight: 600; font-size: .767em; }
+  .ribbon .swap > :not(.on) { transform: translateX(44px); }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script src="/static/shared.js"></script>
+<script>
+const SAMPLE = Q.get("sample") === "1";
+const TW = '<svg viewBox="0 0 24 24"><path d="M11.571 4.714h1.715v5.143H11.57zm4.715 0H18v5.143h-1.714zM6 0L1.714 4.286v15.428h5.143V24l4.286-4.286h3.428L22.286 12V0zm14.571 11.143l-3.428 3.428h-3.429l-3 3v-3H6.857V1.714h13.714Z"/></svg>';
+const HEART = '<svg viewBox="0 0 24 24"><path d="M12 21.2 10.4 19.8C5 14.9 1.8 12 1.8 8.1 1.8 5 4.2 2.7 7.2 2.7c1.8 0 3.6.9 4.8 2.3 1.2-1.4 3-2.3 4.8-2.3 3 0 5.4 2.3 5.4 5.4 0 3.9-3.2 6.8-8.6 11.7z"/></svg>';
+const BULB = '<svg viewBox="0 0 24 24"><path d="M12 1.5a7.6 7.6 0 0 0-4.4 13.8c.7.5 1.1 1.2 1.1 2v.7h6.6v-.7c0-.8.4-1.5 1.1-2A7.6 7.6 0 0 0 12 1.5zM8.9 19.4h6.2v1.4a1.7 1.7 0 0 1-1.7 1.7h-2.8a1.7 1.7 0 0 1-1.7-1.7z"/></svg>';
+const TWI = TW.replace("<svg", '<svg class="twi"');
+const $$ = (el, s) => [...el.querySelectorAll(s)];
+const on = (els, i) => els.forEach((e, n) => e.classList.toggle("on", n === i));
+const rgb = c => c.includes("#") ? c.trim().match(/[0-9a-f]{2}/gi).map(h => parseInt(h, 16)) : c.match(/[\d.]+/g).slice(0, 3).map(v => Math.round(v));
+
+/* each color is three: the main one, a deeper one and a highlight */
+const COLORS = { mix: ["#a855f7", "#ec4899", "#22d3ee"], red: ["#fb7185", "#e11d48", "#fdba74"], orange: ["#fb923c", "#ea580c", "#fde047"], yellow: ["#facc15", "#eab308", "#fef08a"],
+  green: ["#4ade80", "#16a34a", "#bef264"], teal: ["#2dd4bf", "#0891b2", "#99f6e4"], blue: ["#60a5fa", "#2563eb", "#67e8f9"], purple: ["#a855f7", "#7c3aed", "#e879f9"],
+  pink: ["#f9a8d4", "#db2777", "#c084fc"], white: ["#f8fafc", "#cbd5e1", "#ffffff"] };
+const ALSO = { cyan: "teal", aqua: "teal", turquoise: "teal", violet: "purple", magenta: "pink", gold: "yellow", lime: "green", rainbow: "mix" };
+// the color picked for a command; on auto, the color in its name or what it does
+function color(r) {
+  if (COLORS[r.color]) return COLORS[r.color];
+  const words = { ...Object.fromEntries(Object.keys(COLORS).map(k => [k, k])), ...ALSO }, cmd = r.left.replace("!", "").toLowerCase(), does = r.right.toLowerCase().split(/[^a-z]+/);
+  delete words.mix;
+  const hit = Object.keys(words).find(w => cmd.startsWith(w) || cmd.endsWith("_" + w)) || Object.keys(words).find(w => does.includes(w));
+  return COLORS[words[hit] || "mix"];
+}
+
+const DEMO = { name: "YourName", lines: [{ left: "Follow", right: "Lightshow" }],
+  commands: [["!blue", "Blue lights"], ["!red", "Red lights"], ["!green", "Green lights"], ["!pink", "Pink lights"], ["!party", "Party mode"]].map(([left, right]) => ({ left, right, color: "" })) };
+let cfg = null, live = false, timer = 0, boltTimer = 0;
+
+// The URL can override some settings for this one source: ?style=ribbon&scale=1.2&opacity=.4&per=1&seconds=4&hide=0&lightning=0
+function settings() {
+  const o = { ...cfg }, num = (k, lo, hi) => { const n = parseFloat(Q.get(k)); if (!isNaN(n)) o[k] = Math.max(lo, Math.min(hi, n)); };
+  num("scale", .5, 3); num("opacity", 0, 1); num("per", 1, 8); num("seconds", 1.5, 60);
+  if (["panel", "ribbon"].includes(Q.get("style"))) o.style = Q.get("style");
+  if (Q.get("hide")) o.hide_offline = Q.get("hide") !== "0";
+  if (Q.get("lightning")) o.lightning = Q.get("lightning") !== "0";
+  if (SAMPLE && !o.lines.length && !o.commands.length) Object.assign(o, DEMO, { name: o.name || DEMO.name });   // nothing set up yet: show an example
+  return o;
+}
+const words = r => esc([r.left, r.right].filter(Boolean).join(" = "));
+const follow = r => `<span class="fo">${HEART}<span>${words(r)}</span></span>`;
+
+function panel(o) {
+  const n = o.commands.length, per = Math.min(Math.round(o.per), n || 1), pages = [];
+  for (let i = 0; i < n; i += per) pages.push(Array.from({ length: per }, (_, j) => o.commands[(i + j) % n]));   // a short last page is filled from the start
+  $("root").innerHTML = `<div class="w panel"><div class="ring" style="border-radius:26px">${o.name ? `<div class="head">${TWI}<div class="name">${esc(o.name)}</div></div>` : ""}<div class="body fill">
+    ${o.lines.map((r, i) => `<div class="foll sh">${i ? words(r) : follow(r)}</div>`).join("")}
+    <div class="swap">${pages.map(p => `<div>${p.map(r => `<div class="ln sh" style="--k:${color(r)[0]}"><i></i><b>${esc(r.left)}</b><span>${esc(r.right)}</span></div>`).join("")}</div>`).join("")}</div></div></div></div>`;
+  const pg = $$($("root"), ".swap > *"), ln = $$($("root"), ".ln");
+  return { n, show(i) { on(pg, i / per | 0); ln.forEach((e, k) => e.classList.toggle("lit", k === i)); return color(o.commands[i]); } };
+}
+function ribbon(o) {
+  const items = [...o.commands, ...o.lines.slice(1).map(r => ({ left: [r.left, r.right].filter(Boolean).join(" = "), right: "", color: "mix" }))];
+  $("root").innerHTML = `<div class="w ribbon">${o.name ? `<div class="tab">${TWI}${esc(o.name)}</div>` : ""}<div class="strip ring fill"><div class="tile">${BULB}</div>
+    ${o.lines.length ? `<div class="always sh${items.length ? " div" : ""}">${follow(o.lines[0])}</div>` : ""}
+    <div class="swap">${items.map(r => `<div class="it sh">${esc(r.left)}<span>${esc(r.right)}</span></div>`).join("")}</div></div></div>`;
+  const it = $$($("root"), ".it");
+  return { n: items.length, show(i) { on(it, i); return color(items[i]); } };
+}
+// long words: the type gets smaller until they fit the ribbon
+function fit() {
+  const shrink = (el, over) => { let s = parseFloat(getComputedStyle(el).fontSize); while (over() && s > 11) el.style.fontSize = --s + "px"; };
+  $$($("root"), ".ribbon .always, .ribbon .it").forEach(el => {
+    const over = () => el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > 76 || [...el.children].some(c => c.scrollWidth > c.clientWidth + 1 && c.clientWidth);
+    el.style.fontSize = ""; el.classList.remove("two");
+    shrink(el, over);
+    if (parseFloat(getComputedStyle(el).fontSize) < 18) { el.style.fontSize = ""; el.classList.add("two"); shrink(el, over); }   // too long for one line: two
+  });
+  const tab = $("root").querySelector(".tab");
+  if (tab) { tab.style.fontSize = ""; shrink(tab, () => tab.scrollWidth > tab.clientWidth + 1); }
+}
+
+/* ── lightning: a jagged arc races once around the follow line, forks as it goes, and is gone ── */
+const RUN = 1250, FADE = 380, PAD = 34;
+function makeBolt(w) {
+  const c = document.createElement("canvas"); c.className = "bolt"; w.appendChild(c);
+  const x = c.getContext("2d");
+  let start = 0, raf = 0, box, len, jag = [], forks = [], sparks = [], stamp = 0, last = 0, C1, C2, HOT, HALO;
+  const css = getComputedStyle(w);
+  function measure() {
+    const f = w.querySelector(".fo"), a = f.getBoundingClientRect(), b = w.getBoundingClientRect(), z = b.width / w.offsetWidth || 1;
+    const W = a.width / z + 20, H = a.height / z + 10;
+    c.style.left = (a.left - b.left) / z - 10 - PAD + "px"; c.style.top = (a.top - b.top) / z - 5 - PAD + "px";
+    c.style.width = W + PAD * 2 + "px"; c.style.height = H + PAD * 2 + "px";
+    const d = Math.min(3, Math.max(1, z * (devicePixelRatio || 1)));
+    c.width = (W + PAD * 2) * d; c.height = (H + PAD * 2) * d; x.setTransform(d, 0, 0, d, 0, 0);
+    box = { W, H, r: 14 };
+    len = 2 * (W + H) - 8 * box.r + 2 * Math.PI * box.r;
+  }
+  // a point on the rounded outline, d along it (clockwise from the top left), pushed out by n
+  function at(d, n) {
+    const { W, H, r } = box, arc = Math.PI * r / 2, seg = [W - 2 * r, arc, H - 2 * r, arc, W - 2 * r, arc, H - 2 * r, arc];
+    d = ((d % len) + len) % len;
+    let i = 0; while (i < 7 && d > seg[i]) d -= seg[i++];
+    const line = [[r, 0, 1, 0], 0, [W, r, 0, 1], 0, [W - r, H, -1, 0], 0, [0, H - r, 0, -1]][i];
+    if (line) { const [px, py, ux, uy] = line; return [PAD + px + ux * d + uy * n, PAD + py + uy * d - ux * n, uy, -ux]; }
+    const k = (i - 1) / 2, [cx, cy] = [[W - r, r], [W - r, H - r], [r, H - r], [r, r]][k], t = -Math.PI / 2 + k * Math.PI / 2 + d / r;
+    return [PAD + cx + Math.cos(t) * (r + n), PAD + cy + Math.sin(t) * (r + n), Math.cos(t), Math.sin(t)];
+  }
+  const R = m => (Math.random() - .5) * 2 * m;
+  function reshape(head, tail) {
+    jag = []; forks = [];
+    for (let d = tail; d < head; d += 7 + Math.random() * 6) { const p = (d - tail) / (head - tail); jag.push([...at(d, R(3 + 3.5 * p)), p]); }
+    jag.push([...at(head, 0), 1]);
+    for (let n = 0; n < 3 && jag.length > 6; n++) {
+      let [px, py, nx, ny] = jag[(jag.length * (.35 + Math.random() * .62)) | 0];
+      const f = [[px, py]], a = Math.atan2(ny, nx) + R(.8);
+      for (let q = 0; q < 4; q++) { px += Math.cos(a + R(.8)) * 6; py += Math.sin(a + R(.8)) * 6; f.push([px, py]); }
+      forks.push(f);
+    }
+  }
+  function stroke(pts, width, color, blur, taper) {
+    x.strokeStyle = color; x.shadowColor = C2; x.shadowBlur = blur; x.lineJoin = x.lineCap = "round";
+    if (!taper) { x.lineWidth = width; x.beginPath(); pts.forEach((p, i) => i ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1])); x.stroke(); return; }
+    const n = 5, base = x.globalAlpha;      // brighter and thicker toward the head
+    for (let s = 0; s < n; s++) { const a = Math.max(0, (pts.length * s / n | 0) - 1), b = (pts.length * (s + 1) / n | 0) + 1, p = pts.slice(a, b), t = (s + 1) / n;
+      x.globalAlpha = base * t; x.lineWidth = width * (.35 + .65 * t); x.beginPath(); p.forEach((q, i) => i ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1])); x.stroke(); }
+    x.globalAlpha = base;
+  }
+  function frame(now) {
+    const t = now - start, dt = Math.min(40, now - last); last = now;
+    x.clearRect(0, 0, c.width, c.height);
+    const p1 = rgb(css.getPropertyValue("--c1")), p2 = rgb(css.getPropertyValue("--c2"));      // the border's color right now, mid-fade included
+    C1 = `rgb(${p1})`; C2 = `rgb(${p2})`; HALO = `rgba(${p2}, .5)`; HOT = `rgb(${p1.map(v => Math.round(255 - (255 - v) * .16))})`;
+    if (t > RUN + FADE) { w.classList.remove("zap"); return; }
+    const u = Math.min(1, t / RUN), e = u < .5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2, head = 12 + e * len, tail = Math.max(12, head - len * .46);
+    if (now - stamp > 48) { stamp = now; reshape(head, tail); if (u < 1) for (let i = 0; i < 2; i++) { const [px, py, nx, ny] = at(head, 0); sparks.push({ x: px, y: py, vx: nx * .05 + R(.06), vy: ny * .05 + R(.06), l: 1 }); } }
+    x.globalAlpha = t > RUN ? Math.max(0, 1 - (t - RUN) / FADE) : 1;
+    if (jag.length > 1) { stroke(jag, 8, HALO, 16, true); stroke(jag, 3.6, C1, 9, true); stroke(jag, 1.5, HOT, 0, true); }
+    forks.forEach(f => { stroke(f, 2.4, C1, 8); stroke(f, .9, HOT, 0); });
+    sparks = sparks.filter(p => { p.l -= dt / 420; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += .00012 * dt; if (p.l <= 0) return false;
+      x.globalAlpha = p.l; x.fillStyle = HOT; x.shadowColor = C1; x.shadowBlur = 6; x.beginPath(); x.arc(p.x, p.y, 1.5, 0, 7); x.fill(); return true; });
+    x.globalAlpha = 1; x.shadowBlur = 0;
+    raf = requestAnimationFrame(frame);
+  }
+  return () => { cancelAnimationFrame(raf); measure(); sparks = []; jag = []; forks = []; stamp = 0; start = last = performance.now(); w.classList.add("zap"); raf = requestAnimationFrame(frame); };
+}
+
+function build() {
+  const o = settings(), root = document.documentElement.style;
+  clearInterval(timer); clearInterval(boltTimer);
+  root.setProperty("--s", o.scale);
+  root.setProperty("--op", o.opacity);
+  const v = (o.style === "ribbon" ? ribbon : panel)(o), w = $("root").firstElementChild;
+  let i = 0;
+  const step = () => { v.show(i).forEach((c, n) => w.style.setProperty("--c" + (n + 1), c)); i = (i + 1) % v.n; };
+  if (v.n) step();
+  if (v.n > 1) timer = setInterval(step, o.seconds * 1000);
+  fit();
+  document.fonts.ready.then(fit);
+  if (o.lightning && o.lines.length) {
+    const strike = makeBolt(w);
+    boltTimer = setInterval(strike, o.lightning_seconds * 1000);
+    document.fonts.ready.then(() => setTimeout(() => w.isConnected && strike(), 900));
+  }
+  show();
+}
+function show() {
+  const o = settings(), empty = !o.lines.length && !o.commands.length;
+  $("root").classList.toggle("rainbow", !!o.rainbow);
+  $("root").classList.toggle("away", empty || (o.hide_offline && !live && !PREVIEW && !SAMPLE));
+}
+
+openSocket("tiktok", ev => {
+  if (ev.type === "hello" || ev.type === "logo_src") {
+    if (ev.commands && JSON.stringify(ev.commands) !== JSON.stringify(cfg)) { cfg = ev.commands; build(); }
+  }
+  else if (ev.type === "tiktok_stats") { live = ev.live; if (cfg) show(); }
+  else if (ev.type === "reload") location.reload();
+});
+</script>
+</body>
+</html>

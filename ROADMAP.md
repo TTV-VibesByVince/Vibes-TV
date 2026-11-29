@@ -39,6 +39,7 @@ to vote for one or suggest your own.
 - **Hype train video on the overlay** (2.4): a see-through video with the gold title, over the stream.
 - **TikTok to MixItUp** (2.5): TikTok follows, subs, gifts and shares run MixItUp commands.
 - **TikTok chat commands** (2.6): `!blue` in TikTok chat runs a MixItUp command.
+- **Commands overlay** (2.7): your chat commands on stream, taking turns.
 - **Transparent overlay mode** (1.5): the same alerts as an OBS Browser
   Source at `/overlay`, with its own queue and a TV / overlay / both choice
   per alert type. See [Stream overlay](docs/overlay.md).

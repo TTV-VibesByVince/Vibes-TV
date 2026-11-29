@@ -4,6 +4,19 @@ What changed in each version of Vibe TV. The version is shown at the top of
 the settings page. MixItUp URLs that worked in an earlier version keep
 working in later ones.
 
+## 2.7 (2026-11-28)
+
+- **Commands overlay** (`/tiktok/commands`): your TikTok chat commands on
+  your stream, see-through, with its own address, separate from the main
+  overlay. Two styles: a **slim panel** and a **ribbon**, both with your
+  Twitch name. Set it up in Settings > TikTok > **Commands overlay**.
+  - The border takes the color of the command that's up. It's picked from
+    the command's name (`!blue` is blue), or you choose it.
+  - Your own line, like "Follow = Lightshow", always shows, and **lightning**
+    in the border's color traces it every 5 seconds.
+  - Each chat command has a box for what it does, a color, and a **Show** box.
+- The Poppins font (for that overlay) is served locally, like the others.
+
 ## 2.6 (2026-11-27)
 
 - **TikTok chat commands run MixItUp commands.** Add words like `!blue`
