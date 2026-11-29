@@ -1647,6 +1647,8 @@ async def wrapped_tick(now, due):
             if is_due("emotes", 3600):
                 await attempt("emote lists", rec.load_emotes(fetch_json, auth["user_id"]))
             await attempt("live check", rec.poll_twitch(twitch_live.get, auth["user_id"], "moderator:read:chatters" in (auth.get("scopes") or [])))
+            if is_due("follows", 900) and rec.on and rec.open():
+                await attempt("follower check", rec.check_follows(twitch_live.get, auth["user_id"]))
             if is_due("missed", 6 * 3600):
                 await attempt("missed streams", rec.find_missed(twitch_live.get, auth["user_id"]))
         room = tiktok_stats.data.get("room")
@@ -1655,6 +1657,8 @@ async def wrapped_tick(now, due):
             rec.record("check", "tiktok", True, int(tiktok_stats.data.get("viewers") or 0))
         else:
             rec.record("check", "tiktok", False)
+    if rec.db and is_due("quiet", 900):
+        rec.silent = wrapped.health.quiet(rec.db)
     rec.commit()
     if rec.db and rec.to_purge:
         rec.to_purge = False
@@ -2175,7 +2179,7 @@ async def api_state(request):
                    "overlays_connected": tv.count("overlay"), "queued_overlay": tv.screens["overlay"].queue.qsize(),
                    "showing_overlay": tv.screens["overlay"].current["type"] if tv.screens["overlay"].current else "nothing",
                    "twitch_api": tv.twitch.enabled, "last_lights": tv.last_govee, "vibesmas": {"on": vibesmas_on()},
-                   "tiktok": tiktok.status(), "mixitup": mixit.status(), "tts": speaker.status(), "twitch_live": twitch_live.status(),
+                   "tiktok": tiktok.status(), "mixitup": mixit.status(), "wrapped": wrapped_mark(), "tts": speaker.status(), "twitch_live": twitch_live.status(),
                    "widgets_connected": tv.count("tiktok"), "credits_connected": tv.count("credits"),
                    "tiktok_stats": tiktok_stats.snapshot(3), "credits_stats": session.snapshot()["stats"],
                    "brb": {"phase": brb.phase, "pages": tv.count("brb"), "name": brb_name(),
@@ -2392,11 +2396,54 @@ async def api_test_tiktok(request):
     return queued(tv.dispatch(ev))
 
 
+def wrapped_problems():
+    """What Wrapped isn't getting, for the tab and the mark on its button."""
+    if not rec.on and not rec.error:
+        return []
+    tw, tt = twitch_live.status(), tiktok.status()
+    if not rec.error and not rec.open():
+        return wrapped.health.problems(rec, {}, time.time())
+    try:
+        free = shutil.disk_usage(CONFIG).free
+    except OSError:
+        free = None
+    return wrapped.health.problems(rec, {
+        "twitch": tw["state"], "twitch_detail": tw["detail"], "chatters": tw["chatters"], "rewards": tw["rewards"],
+        "missing": twitch_live.missing, "revoked": twitch_live.revoked,
+        "tiktok_on": S["tiktok_enabled"], "tiktok": tt["state"], "tiktok_detail": tt["detail"]}, time.time(), free)
+
+
+def wrapped_mark():
+    try:
+        found = wrapped_problems()
+    except Exception as e:                    # the settings page must open whatever happens here
+        log.warning("wrapped: %s", e)
+        return "bad"
+    return "bad" if any(p["level"] == "bad" for p in found) else "warn" if found else ""
+
+
+def wrapped_signals():
+    """Each thing Wrapped listens to, and when it last came in."""
+    on = twitch_live.state == "live"
+    off = {"chatters": not twitch_live.status()["chatters"], "rewards": not twitch_live.status()["rewards"]}
+    return [{"name": name, "at": rec.heard.get(sig),
+             "state": ("off" if not S["tiktok_enabled"] else "ok") if sig.startswith("tt_") else "bad" if not on else "off" if off.get(sig) else "ok"}
+            for sig, name in wrapped.health.SIGNALS.items()]
+
+
+async def api_wrapped_dismiss(request):
+    body = await request.json()
+    if rec.path.exists() and rec.open():
+        rec.dismiss(str(body.get("key") or ""))
+    return web.json_response({"ok": True})
+
+
 async def api_wrapped(request):
     rec.commit()
     return web.json_response({**rec.summary(), "twitch": twitch_live.state, "chatters": twitch_live.status()["chatters"],
                               "rewards_allowed": twitch_live.status()["rewards"],
-                              "tiktok": bool(S["tiktok_enabled"])})
+                              "tiktok": bool(S["tiktok_enabled"]),
+                              "problems": wrapped_problems(), "signals": wrapped_signals()})
 
 
 async def api_wrapped_download(request):
@@ -2555,6 +2602,7 @@ def make_app():
     app.router.add_get("/api/wrapped/download", api_wrapped_download)
     app.router.add_post("/api/wrapped/restore", api_wrapped_restore)
     app.router.add_post("/api/wrapped/forget", api_wrapped_forget)
+    app.router.add_post("/api/wrapped/dismiss", api_wrapped_dismiss)
     app.router.add_get("/api/tts/voices", api_tts_voices)
     app.router.add_post("/api/twitch/connect", api_twitch_connect)
     app.router.add_post("/api/twitch/disconnect", api_twitch_disconnect)

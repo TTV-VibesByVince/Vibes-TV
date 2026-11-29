@@ -152,6 +152,7 @@ class TwitchLive:
         self.state, self.detail = ("off", "") if not self.auth else ("starting", "")
         self.last_event = None
         self.subscribed = []
+        self.missing, self.revoked = {}, {}            # event type -> why Twitch won't (or stopped) sending it
 
     # ── the saved login ──
     def load(self):
@@ -368,13 +369,14 @@ class TwitchLive:
                 elif mtype == "session_reconnect":
                     return payload.get("session", {}).get("reconnect_url")
                 elif mtype == "revocation":
+                    self.revoked[meta.get("subscription_type") or "?"] = str(payload.get("subscription", {}).get("status"))[:80]
                     log.warning("twitch stopped sending %s: %s", meta.get("subscription_type"),
                                 payload.get("subscription", {}).get("status"))
 
     async def subscribe(self, session_id):
         token = await self.token()
         headers = {"Client-Id": self.S["twitch_client_id"], "Authorization": f"Bearer {token}"}
-        done, missing = [], []
+        done, missing, refused = [], [], {}
         rewards = self.status()["rewards"]
         for sub_type, versions, condition in subscriptions(self.auth["user_id"]):
             if "channel_points" in sub_type and not rewards:
@@ -391,7 +393,8 @@ class TwitchLive:
                     reason = (await r.json(content_type=None)).get("message", r.status)
             else:
                 missing.append(f"{sub_type} ({reason})")
-        self.subscribed = done
+                refused[sub_type] = str(reason)[:120]
+        self.subscribed, self.missing, self.revoked = done, refused, {}
         if missing:
             log.warning("twitch: couldn't listen to %s", ", ".join(missing))
 

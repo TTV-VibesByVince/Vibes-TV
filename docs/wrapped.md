@@ -76,6 +76,26 @@ channel's public Twitch ID.
 - Set a [settings page password](install.md), so nobody else on your network
   can download it.
 
+## If data stops coming in
+
+Twitch and TikTok change things now and then. Wrapped watches for it, lists
+what's wrong at the top of its tab with what to do, and puts a red or yellow
+dot on the tab's name, which you can see from any settings tab:
+
+| | |
+| --- | --- |
+| **Refused** | Twitch won't send a kind of event, or stopped sending it |
+| **Changed** | An event arrived without something that's counted, or of a kind Vibe TV doesn't know. Only the names of the missing fields are kept. |
+| **Silent** | Something stopped for longer than chance explains, going by how often it comes in on your channel: usually 3 to 6 streams for things you get nearly every stream, more for rarer ones. Chat, who's in chat and viewer counts: after one stream. It needs about 8 streams to learn what's usual for you. Streams under 20 minutes don't count. |
+| **Missing** | Every 15 minutes, the newest followers on Twitch's list are compared with the follows that arrived |
+| **Vibe TV's own** | Not connected, not saving, no backup for two days, the disk nearly full, emote lists failing |
+
+**What's coming in** shows when each thing last arrived.
+
+It can't notice a number that's wrong but still there, or something that
+rarely happens on your channel going missing. A look at the tab after your
+first streams, and one a month, is worth it.
+
 What happens while Vibe TV is off, or Twitch is disconnected, can't be
 recovered. The Wrapped tab lists streams it missed (from your VODs), and says
 when something needs a look.

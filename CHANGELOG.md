@@ -13,6 +13,9 @@ working in later ones.
   at the end of the year. It saves totals, never what people say.
   - `!wrapped off` in chat erases a person, backups included.
   - Nightly backups, download and restore. Streams it missed are listed.
+  - It tells you when data isn't coming in: something Twitch refuses to send,
+    an event that changed, something that usually comes in and stopped, or
+    follows that never arrived. A dot on the tab's name shows from any tab.
   - Reconnect Twitch on the Setup tab to count viewers who don't talk and
     channel point rewards: it asks for those two permissions.
 - If Twitch sends the same event twice, it's only used once.

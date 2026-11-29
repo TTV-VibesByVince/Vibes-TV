@@ -153,6 +153,15 @@
   .checks .csec { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); }
   .checks .cfx { font-size: 12px; color: var(--muted); white-space: nowrap; }
   .checks input { width: 17px; height: 17px; accent-color: var(--accent); }
+  .wprob { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 10px; align-items: start; padding: 10px 12px; margin-top: 8px; border-radius: 10px; background: rgba(255, 176, 32, .12); }
+  .wprob.bad { background: rgba(255, 70, 90, .14); }
+  .wprob > i { width: 10px; height: 10px; margin-top: 6px; border-radius: 50%; background: #ffb020; }
+  .wprob.bad > i { background: #ff465a; }
+  .wprob .hint { display: block; }
+  .tabs button.mark::after { content: ""; display: inline-block; width: 8px; height: 8px; margin-left: 7px; border-radius: 50%; background: #ffb020; }
+  .tabs button.mark.bad::after { background: #ff465a; }
+  #wrSignals { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px 18px; margin-top: 10px; }
+  #wrSignals div { display: flex; justify-content: space-between; gap: 10px; }
   .wcols { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 18px; margin-top: 14px; }
   .wcols h3 { margin: 0 0 6px; font-size: 15px; }
   .wcols ol { margin: 0; padding-left: 22px; line-height: 1.7; }
@@ -641,9 +650,17 @@
       Bots on the Credits tab's "never" list are left out.</p>
     <label class="switch"><span>Record my year<br><span class="hint">Switching it off pauses the count and keeps everything.</span></span><input type="checkbox" data-k="wrapped_on"></label>
     <div class="result" id="wrRes"></div>
+    <div id="wrProblems"></div>
     <div id="wrHealth" class="hint" style="margin-top:10px;line-height:1.7"></div>
     <div class="counts" id="wrCounts"></div>
     <div class="wcols" id="wrTops"></div>
+  </section>
+
+  <section class="wide" data-tab="wrapped">
+    <h2>What's coming in</h2>
+    <p class="hint">When each thing last reached Vibe TV. If Twitch or TikTok changes something, or data that usually comes in stops, it's listed at the top of this tab,
+      and the Wrapped tab's name gets a red or yellow dot.</p>
+    <div id="wrSignals"></div>
   </section>
 
   <section class="wide" data-tab="wrapped">
@@ -984,6 +1001,9 @@ function renderStatus() {
   chip.lastChild.textContent = TT[tt.state] || tt.state;
   setRes($("ttRes"), tt.state === "error" ? false : tt.state === "live" ? true : null,
     (tt.detail || "") + (tt.state === "live" ? ` · this session: ${tt.counts.follow} follows, ${tt.counts.sub} subs, ${tt.counts.gift} gifts, ${tt.counts.share || 0} shares` : ""));
+  const wt = document.querySelector('#tabs [data-tab="wrapped"]');
+  wt.classList.toggle("mark", !!st.wrapped); wt.classList.toggle("bad", st.wrapped === "bad");
+  wt.title = st.wrapped === "bad" ? "Wrapped isn't getting everything" : st.wrapped ? "Wrapped needs a look" : "";
   const mx = st.mixitup || {}, last = mx.last;
   $("mxChip").className = "chip " + (!mx.url_set ? "" : last && !last.ok ? "bad" : "ok");
   $("mxChip").lastChild.textContent = !mx.url_set ? "Not set up" : last && !last.ok ? "Problem" : "Ready";
@@ -1357,19 +1377,22 @@ const wrNum = n => Math.round(n || 0).toLocaleString();
 const wrDate = t => new Date(t * 1000).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
 async function loadWrapped() {
   const w = await api("/api/wrapped");
-  const chip = $("wrChip"), bad = w.error || (w.on && w.twitch !== "live") || (w.trouble || []).length;
-  chip.className = "chip " + (w.error ? "bad" : !w.on ? "" : bad ? "bad" : "ok");
+  const chip = $("wrChip"), bad = w.problems.length;
+  chip.className = "chip " + (w.problems.some(p => p.level === "bad") ? "bad" : !w.on || bad ? "" : "ok");
   chip.lastChild.textContent = w.error ? "Problem" : !w.on ? (w.recorded ? "Paused" : "Off") : bad ? "Needs a look" : w.live.length ? "Recording your stream" : "Ready";
-  setRes($("wrRes"), w.error ? false : null, w.error || "");
+  setRes($("wrRes"), null, "");
+  $("wrProblems").innerHTML = w.problems.map(p => `<div class="wprob ${p.level}"><i></i><div><b>${esc(p.what)}</b><span class="hint">${esc(p.do)}</span></div>${p.key ? `<button data-odd="${esc(p.key)}">Dismiss</button>` : ""}</div>`).join("");
+  $("wrProblems").querySelectorAll("[data-odd]").forEach(b => b.onclick = async () => {
+    await api("/api/wrapped/dismiss", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: b.dataset.odd }) });
+    loadWrapped(); refresh(false);
+  });
+  const ago = t => { const s = Date.now() / 1000 - t; return s < 90 ? "just now" : s < 5400 ? Math.round(s / 60) + " min ago" : s < 129600 ? Math.round(s / 3600) + " h ago" : Math.round(s / 86400) + " days ago"; };
+  $("wrSignals").innerHTML = w.signals.map(s => `<div><span>${esc(s.name)}</span><span class="hint">${s.at ? ago(s.at) : s.state === "off" ? "not on" : s.state === "bad" ? "not connected" : "nothing yet"}</span></div>`).join("");
   const h = [];
   if (w.started) h.push(`Counting since <b>${wrDate(w.started)}</b>`);
-  if (w.on && w.twitch !== "live") h.push("<b>Twitch isn't connected</b>, so Twitch isn't being counted. Connect it on the Setup tab.");
-  const lacks = [!w.chatters && "viewers who don't talk", !w.rewards_allowed && "channel point rewards"].filter(Boolean);
-  if (w.on && w.twitch === "live" && lacks.length) h.push(`<b>Not counted yet: ${lacks.join(" and ")}.</b> On the Setup tab, disconnect Twitch and connect it again: it asks for the permission.`);
   if (w.last_stream) h.push(`Last stream: ${w.last_stream.platform === "tiktok" ? "TikTok" : "Twitch"}, ${wrDate(w.last_stream.started)}`);
   if ((w.missed || []).length) h.push(`<b>Streams that weren't recorded:</b> ${w.missed.map(wrDate).map(esc).join(" · ")}`);
   if (w.on) h.push(`Emotes known: ${wrNum(w.emotes_known)} from 7TV, BTTV and FFZ, plus all of Twitch's`);
-  (w.trouble || []).forEach(t => h.push("<b>Last problem:</b> " + esc(t)));
   $("wrHealth").innerHTML = h.join("<br>");
   const c = [];
   if (w.totals) {

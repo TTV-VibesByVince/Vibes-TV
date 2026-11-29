@@ -26,6 +26,8 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
+import wrapped_health as health
+
 log = logging.getLogger("vibetv.wrapped")
 
 SCHEMA = """
@@ -42,6 +44,8 @@ CREATE TABLE IF NOT EXISTS badges (person INTEGER, badge TEXT, version TEXT, fir
     PRIMARY KEY (person, badge, version)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS moments (id INTEGER PRIMARY KEY, at INTEGER, stream INTEGER, platform TEXT, kind TEXT, person INTEGER, n REAL, note TEXT);
 CREATE TABLE IF NOT EXISTS waiting (id TEXT PRIMARY KEY, at INTEGER, person INTEGER, thing TEXT, cost INTEGER);
+CREATE TABLE IF NOT EXISTS odd (key TEXT PRIMARY KEY, first INTEGER, last INTEGER, n INTEGER, note TEXT);
+CREATE TABLE IF NOT EXISTS heard (signal TEXT PRIMARY KEY, at INTEGER);
 CREATE TABLE IF NOT EXISTS missed (key TEXT PRIMARY KEY, started INTEGER);
 CREATE VIEW IF NOT EXISTS v_totals AS SELECT t.person, m.name AS metric, s.day, s.stream, s.platform, t.n
     FROM totals t JOIN things m ON m.id = t.metric JOIN slots s ON s.id = t.slot;
@@ -49,7 +53,7 @@ CREATE VIEW IF NOT EXISTS v_counts AS SELECT c.person, t.kind, t.name, t.label, 
     FROM counts c JOIN things t ON t.id = c.thing JOIN slots s ON s.id = c.slot;
 """
 VERSION = "1"
-TABLES = {"meta", "slots", "people", "streams", "stream_keys", "totals", "counts", "things", "badges", "moments", "missed", "waiting"}
+TABLES = {"meta", "slots", "people", "streams", "stream_keys", "totals", "counts", "things", "badges", "moments", "missed", "waiting", "odd", "heard"}
 SAME_STREAM = 45 * 60       # back live within this long: the same stream (a dropped connection), not a new one
 MAX_GAP = 180               # the longest stretch one check can vouch for, in seconds
 KEEP_DAILY = 7              # nightly backups kept; the first of each month is kept for a year
@@ -60,6 +64,8 @@ WAIT_DAYS = 90              # how long a reward can wait in your queue and still
 BUILT_IN = {"send_highlighted_message": "Highlight my message", "single_message_bypass_sub_mode": "Message in sub-only chat",
             "random_sub_emote_unlock": "Unlock a random emote", "chosen_sub_emote_unlock": "Choose an emote to unlock",
             "chosen_modified_sub_emote_unlock": "Modify an emote"}
+KNOWN_NOTICES = re.compile(r"(shared_chat_.*|sub|resub|sub_gift|community_sub_gift|gift_paid_upgrade|prime_paid_upgrade|raid|unraid|"
+                           r"pay_it_forward|announcement|bits_badge_tier|charity_donation|watch_streak|modiversary)$")
 COMMAND_RE = re.compile(r"^!([a-z0-9_]{1,30})(?:\s|$)", re.I)
 MISSES = 5                  # checks in a row that say 'not live' before a stream is over (Twitch is slow to notice a start)
 TESTERS = {"tiktok_tester"}
@@ -135,6 +141,8 @@ class Recorder:
         self.emotes = {}                # word -> (source, id, url): 7TV, BTTV and FFZ
         self.last_event = None
         self.backed_up = ""             # the day of the last backup
+        self.heard = {}                 # signal -> when it last came in
+        self.silent = []                # what usually comes in and has stopped (wrapped_health.quiet)
         self.to_purge = False           # someone opted out: the backups need cleaning too
 
     # ── the file ──
@@ -161,6 +169,7 @@ class Recorder:
             db.execute("INSERT OR IGNORE INTO meta VALUES ('version', ?)", (VERSION,))
             db.commit()
             self.db = db
+            self.heard = dict(db.execute("SELECT signal, at FROM heard"))
         except (sqlite3.Error, OSError) as e:
             self.error = f"The Wrapped file can't be opened ({e}). Restore a backup below; nothing is being recorded."
             log.error("wrapped: %s", self.error)
@@ -180,9 +189,24 @@ class Recorder:
         self.db = None
         self.ids, self.live, self.misses, self.polled, self.slots, self.things = {}, {}, {}, {}, {}, {}
 
+    def hear(self, signal):
+        if signal:
+            self.heard[signal] = int(self.clock())
+
+    def odd(self, key, note, n=1):
+        """Something arrived that didn't look the way it should (only what was missing, never what was in it)."""
+        now = int(self.clock())
+        self.db.execute("INSERT INTO odd VALUES (?, ?, ?, ?, ?) ON CONFLICT DO UPDATE SET last = excluded.last, n = n + excluded.n, note = excluded.note",
+                        (key, now, now, n, note))
+
+    def dismiss(self, key):
+        self.db.execute("DELETE FROM odd WHERE key = ?", (key,))
+        self.db.commit()
+
     def commit(self):
-        if self.db and self.db.in_transaction:
+        if self.db and (self.db.in_transaction or self.heard):
             try:
+                self.db.executemany("INSERT INTO heard VALUES (?, ?) ON CONFLICT DO UPDATE SET at = excluded.at WHERE at != excluded.at", list(self.heard.items()))
                 self.db.commit()
                 self.trouble.pop("save", None)
             except sqlite3.Error as e:
@@ -228,7 +252,11 @@ class Recorder:
         return pid
 
     def day(self):
-        return time.strftime("%Y-%m-%d", time.localtime(self.clock()))
+        return self.day_of(self.clock())
+
+    @staticmethod
+    def day_of(t):
+        return time.strftime("%Y-%m-%d", time.localtime(t))
 
     def slot(self, platform):
         """The id of now: today, this stream, this platform."""
@@ -397,6 +425,13 @@ class Recorder:
         """One event exactly as Twitch sent it."""
         self.last_event = int(self.clock())
         P = "twitch"
+        self.hear(health.signal_of(sub_type, ev))
+        lacks = health.lacks(sub_type, ev)
+        if lacks:
+            self.odd(sub_type + (f" ({ev['notice_type']})" if ev.get("notice_type") else ""), ", ".join(lacks))
+        elif sub_type == "channel.chat.notification" and not re.match(KNOWN_NOTICES, str(ev["notice_type"])):
+            kind = re.sub(r"[^a-z0-9_]", "", str(ev["notice_type"]).lower())[:40]
+            self.odd("new:" + kind, kind)
         if sub_type == "stream.online":
             if ev.get("type", "live") == "live" and ev.get("id"):
                 self.went_live(P, ev["id"], stamp(ev.get("started_at")))
@@ -523,6 +558,11 @@ class Recorder:
     def tiktok(self, kind, who, **d):
         self.last_event = int(self.clock())
         P, key = "tiktok", (who.get("user") or "").lower()
+        if key in ("", "someone"):                             # what the watcher says when TikTok doesn't name them
+            self.odd(f"TikTok {kind}", "the person's name")
+            return
+        if key not in TESTERS:
+            self.hear("tt_" + kind)
         if kind == "chat" and self.choice(P, key, key, who.get("display"), d.get("text", "")):
             return
         pid = self.who(P, key, key, who.get("display"), who.get("avatar"))
@@ -580,6 +620,10 @@ class Recorder:
             self.check("twitch", False)
             return
         s = data[0]
+        lost = [f for f in ("id", "started_at", "viewer_count", "game_id") if s.get(f) is None]
+        if lost:
+            self.odd("Twitch's stream info", ", ".join(lost))
+        self.hear("streams")
         self.went_live("twitch", s["id"], stamp(s.get("started_at")), s.get("title") or "")
         secs = self.check("twitch", True, int(s.get("viewer_count") or 0), s.get("game_id") or s.get("game_name"), s.get("game_name") or "")
         if chatters and secs:
@@ -593,6 +637,7 @@ class Recorder:
                     if not cursor:
                         break
                 self.present("twitch", people, secs)
+                self.hear("chatters")
                 self.trouble.pop("chatters", None)
             except Exception as e:
                 self.trouble["chatters"] = f"Couldn't read who's in chat ({type(e).__name__})"
@@ -605,6 +650,27 @@ class Recorder:
             key, at = v.get("stream_id"), stamp(v.get("created_at"))
             if key and at and at >= begun and not self.db.execute("SELECT 1 FROM stream_keys WHERE platform = 'twitch' AND key = ?", (key,)).fetchone():
                 self.db.execute("INSERT OR IGNORE INTO missed VALUES (?, ?)", (key, at))
+
+    async def check_follows(self, get, user_id):
+        """Twitch's own list of the newest followers: did we hear about every one of them?"""
+        page = await get("channels/followers", {"broadcaster_id": user_id, "first": 50})
+        now, begun = int(self.clock()), int(self.meta("started") or self.clock())
+        since = max(begun, int(self.meta("follows_checked") or begun))
+        until = now - 180                                      # the newest may still be on their way
+        if until <= since:
+            return
+        lost = 0
+        for f in page.get("data") or []:
+            at = stamp(f.get("followed_at"))
+            if at and since < at <= until and (f.get("user_login") or "").lower() not in self.ignored():
+                row = self.db.execute("SELECT id, off FROM people WHERE platform = 'twitch' AND key = ?", (str(f.get("user_id")),)).fetchone()
+                if row and row[1]:
+                    continue                                   # opted out: we don't keep whether they followed
+                if not row or not self.db.execute("SELECT 1 FROM totals WHERE person = ? AND metric = ?", (row[0], self.thing("metric", "follows"))).fetchone():
+                    lost += 1
+        if lost:
+            self.odd("follow:missing", "", lost)
+        self.db.execute("INSERT INTO meta VALUES ('follows_checked', ?) ON CONFLICT DO UPDATE SET v = excluded.v", (str(until),))
 
     async def load_emotes(self, fetch, user_id):
         """The channel's and everyone's 7TV, BTTV and FFZ emotes. fetch(url) -> JSON, or None if there's nothing there."""
@@ -621,7 +687,10 @@ class Recorder:
             (f"https://7tv.io/v3/users/twitch/{user_id}", lambda d: seven((d or {}).get("emote_set"))),
         ]:
             try:
-                found.update(read(await fetch(url)))
+                got = read(await fetch(url))
+                if not got and ("global" in url):              # everyone's list is never empty
+                    raise ValueError("empty list")
+                found.update(got)
             except Exception as e:
                 failed.append(f"{url.split('/')[2]} ({type(e).__name__})")
         if failed:
@@ -629,6 +698,7 @@ class Recorder:
             self.trouble["emotes"] = "Couldn't get emotes from " + ", ".join(dict.fromkeys(failed))
         else:
             self.trouble.pop("emotes", None)
+            self.hear("emotes")
         self.emotes = found
 
     # ── backups ──

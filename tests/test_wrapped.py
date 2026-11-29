@@ -465,14 +465,16 @@ async def test_the_ticker_saves_checks_and_backs_up(client, srv, monkeypatch):
         return {"data": [{"id": "s1", "type": "live", "started_at": "", "viewer_count": 3, "game_id": "1", "game_name": "Chess"}] if path == "streams" else []}
 
     async def fetch(url):
-        return None
+        if "global" not in url:
+            return None                                              # the channel has none
+        return [{"id": "1", "code": "x"}] if "betterttv" in url else {"emotes": [{"id": "1", "name": "y"}], "default_sets": [1], "sets": {"1": {"emoticons": [{"id": 1, "name": "z"}]}}}
     monkeypatch.setattr(srv.twitch_live, "get", get)
     monkeypatch.setattr(srv, "fetch_json", fetch)
     srv.tiktok.state, srv.tiktok_stats.data["room"] = "live", "r1"
     await srv.wrapped_tick(1000, {})
     w = await (await client.get("/api/wrapped")).json()
     assert w["streams"] == {"twitch": 1, "tiktok": 1} and w["live"] == ["tiktok", "twitch"] and len(w["backups"]) == 1 and not w["trouble"]
-    assert asked == ["streams", "videos"]
+    assert asked == ["streams", "channels/followers", "videos"]
 
     async def broken(path, params):
         raise OSError("no internet")
@@ -512,3 +514,236 @@ async def test_twitch_sending_something_twice_counts_once(srv):
     with pytest.raises(ConnectionError):
         await live.session("wss://reconnect")
     assert seen == ["channel.follow", "channel.follow"]
+
+
+# ── noticing that data isn't coming in ──
+
+GOOD = {"twitch": "live", "chatters": True, "rewards": True, "missing": {}, "revoked": {}, "tiktok_on": False}
+
+
+def issues(rec, free=10**12, **ctx):
+    rec.silent = W.health.quiet(rec.db)
+    return [p["what"] for p in W.health.problems(rec, {**GOOD, **ctx}, rec.clock(), free)]
+
+
+def stream(rec, i, platform="twitch", secs=3600, viewers=20, **metrics):
+    """A whole stream, one a day, with these numbers in it."""
+    rec.t.t = T0 + i * 86400
+    sid = rec.record("went_live", platform, f"{platform}{i}", int(rec.t.t))
+    for m, v in {"messages": 50, **metrics}.items():
+        if v:
+            (rec.add("totals", {7}, rec.thing("metric", m), rec.slot(platform), v) if m == "watch_seconds" else rec.tally(platform, 0, m, v))
+    rec.tally(platform, 0, "peak_viewers", viewers)
+    rec.db.execute("UPDATE streams SET ended = started + ? WHERE id = ?", (secs, sid))
+    rec.live.clear()
+
+
+def test_all_well_says_nothing(rec):
+    assert issues(rec) == []
+    for i in range(15):
+        stream(rec, i, watch_seconds=500, follows=2, bits=100 * (i % 2), raids=int(i % 5 == 0))     # some things just vary
+    rec.backup()
+    assert issues(rec) == []
+    real = [("channel.chat.message", chat("hi", badges=[("vip", "1")])), ("channel.chat.message", chat("", frags=[emote("25", "Kappa")])),
+            ("channel.follow", {"user_id": "1", "user_login": "a"}), ("channel.bits.use", {"user_id": "1", "user_login": "a", "type": "cheer", "bits": 5}),
+            ("channel.chat.notification", {"notice_type": "announcement"}), ("channel.chat.notification", {"notice_type": "shared_chat_sub"}),
+            ("channel.chat.notification", {"notice_type": "community_sub_gift", "chatter_is_anonymous": True, "community_sub_gift": {"total": 5}}),
+            ("stream.online", {"id": "z", "type": "live", "started_at": "2026-12-01T00:00:00Z"}), ("channel.hype_train.end", {"level": 1})]
+    for t, ev in real:
+        assert W.health.lacks(t, ev) == [], t
+        rec.record("twitch", t, ev)
+    redeem(rec, "a")
+    assert issues(rec) == []
+
+
+def test_refused_and_revoked(rec):
+    got = issues(rec, missing={"channel.follow": "no longer supported"}, revoked={"channel.bits.use": "version_removed"})
+    assert got == ["Twitch won't send channel.follow (no longer supported)", "Twitch stopped sending channel.bits.use (version_removed)"]
+    assert "isn't connected" in issues(rec, twitch="error", twitch_detail="login expired")[0] and "login expired" in issues(rec, twitch="error", twitch_detail="login expired")[0]
+    assert issues(rec, chatters=False) == ["Not counted yet: viewers who don't talk"]
+    assert "TikTok" in issues(rec, tiktok_on=True, tiktok="error", tiktok_detail="x")[0]
+
+
+@pytest.mark.parametrize("sub_type, ev, lost", [
+    ("channel.chat.message", {**chat("secretword"), "chatter_user_id": None}, "chatter_user_id"),
+    ("channel.chat.message", {**chat("secretword"), "message": {"text": "secretword"}}, "message.fragments"),
+    ("channel.chat.message", {**chat("secretword"), "message": {"body": "secretword"}}, "message.text"),
+    ("channel.chat.message", chat("secretword", frags=[{"type": "emote", "text": "secretword", "emote": {"emote_id": "1"}}]), "message.fragments.emote.id"),
+    ("channel.chat.notification", {"notice_type": "watch_streak", "chatter_user_id": "1", "chatter_user_login": "a", "watch_streak": {"count": 5}}, "watch_streak.streak_count"),
+    ("channel.follow", {"user": {"id": "1"}}, "user_id"),
+    ("channel.bits.use", {"user_id": "1", "type": "cheer", "amount": 5}, "bits"),
+    ("channel.channel_points_custom_reward_redemption.add", {"id": "1", "user_id": "1", "status": "fulfilled", "reward": {"reward_id": "x", "title": "t", "cost": 1}}, "reward.id"),
+])
+def test_a_changed_event_is_noticed(rec, sub_type, ev, lost):
+    rec.record("twitch", sub_type, ev)
+    rec.record("twitch", sub_type, ev)
+    got = issues(rec)
+    assert len(got) == 1 and sub_type in got[0] and lost in got[0] and "2 times" in got[0]
+    rec.commit()
+    assert "secretword" not in everything(rec.path)
+    rec.dismiss(rec.db.execute("SELECT key FROM odd").fetchone()[0])
+    assert issues(rec) == []
+
+
+def test_new_kinds_and_nameless_tiktok_people(rec):
+    notice(rec, "super_mega_gift")
+    rec.record("tiktok", "like", {"user": "someone", "display": "someone"}, count=5)
+    got = " | ".join(issues(rec))
+    assert "super_mega_gift" in got and "TikTok like" in got and n(rec, "likes") == 0
+    rec.t.t += (W.health.KEEP_DAYS + 1) * 86400                       # it stops being news
+    rec.backup()
+    assert issues(rec) == []
+
+
+def test_silence_is_noticed(rec):
+    for i in range(-40, 10):
+        stream(rec, i, follows=2, redemptions=3, watch_seconds=500, bits=100 * (i % 2))      # bits: every other stream
+    for i in range(10, 12):
+        stream(rec, i, redemptions=3, watch_seconds=500)
+    rec.backup()
+    assert issues(rec) == []                                          # two quiet streams could be chance, and bits are often quiet
+    stream(rec, 12, redemptions=3, watch_seconds=500)
+    rec.backup()
+    assert issues(rec) == ["No follows in the last 3 streams"]
+    stream(rec, 13, follows=1, redemptions=3)                         # follows are back; now nobody's presence
+    rec.backup()
+    assert issues(rec) == ["No who's in chat in the last stream"]
+    stream(rec, 14, follows=1, redemptions=3, watch_seconds=5, secs=300, messages=0)      # too short to say anything
+    rec.backup()
+    assert issues(rec) == ["No who's in chat in the last stream"]
+
+
+def test_something_rarer_takes_longer_to_call_silent(rec):
+    for i in range(30):
+        stream(rec, i, bits=100 * (i % 2))
+    for i in range(30, 45):
+        stream(rec, i)
+        rec.backup()
+        if issues(rec):
+            break
+    assert issues(rec)[0].startswith("No bits") and 6 <= i - 29 <= 16
+
+
+def test_a_silent_chat_with_people_watching_needs_no_history(rec):
+    stream(rec, 0, messages=0, viewers=2)
+    assert issues(rec) == []                                          # two viewers may just be quiet
+    stream(rec, 1, messages=0, viewers=30)
+    assert len(issues(rec)) == 1 and "chat messages" in issues(rec)[0]
+
+
+async def test_follows_twitch_knows_about_and_we_dont(rec):
+    def at(sec):
+        import time as _t
+        return _t.strftime("%Y-%m-%dT%H:%M:%SZ", _t.gmtime(T0 + sec))
+    followers = []
+
+    async def get(path, params):
+        assert path == "channels/followers"
+        return {"data": followers}
+    rec.record("twitch", "channel.follow", {"user_id": "1", "user_login": "heard"})
+    rec.record("twitch", "channel.follow", {"user_id": "3", "user_login": "leaver"})
+    say(rec, "!wrapped off", uid="3", login="leaver")
+    followers += [{"user_id": "1", "user_login": "heard", "followed_at": at(60)}, {"user_id": "3", "user_login": "leaver", "followed_at": at(70)},
+                  {"user_id": "8", "user_login": "old", "followed_at": at(-9999)}, {"user_id": "9", "user_login": "nightbot", "followed_at": at(80)}]
+    rec.t.t = T0 + 900
+    await rec.check_follows(get, "100")
+    assert issues(rec) == []
+    followers.insert(0, {"user_id": "2", "user_login": "lost", "followed_at": at(1000)})
+    followers.insert(0, {"user_id": "4", "user_login": "brandnew", "followed_at": at(1790)})
+    rec.t.t = T0 + 1800
+    await rec.check_follows(get, "100")
+    await rec.check_follows(get, "100")                               # not counted twice, and not the brand new one yet
+    assert issues(rec) == ["1 follow on Twitch's list never reached Vibe TV"]
+
+
+def test_our_own_trouble(rec):
+    rec.trouble["backup"] = "backup: OSError: disk full"
+    assert "disk full" in issues(rec)[0]
+    rec.trouble.clear()
+    assert "MB left" in issues(rec, free=100 * 1024 * 1024)[0]
+    rec.t.t += 4 * 86400
+    assert issues(rec) == ["No backup in the last two days"]
+    rec.backup()
+    assert issues(rec) == []
+
+
+async def test_an_emptied_emote_list_is_trouble(rec):
+    async def fetch(url):
+        return {"emotes": [], "sets": {}} if "bttv" not in url and "betterttv" not in url else []
+    await rec.load_emotes(fetch, "100")
+    assert "7tv.io" in rec.trouble.pop("emotes")
+
+
+def test_whats_coming_in_survives_a_restart(rec):
+    say(rec)
+    rec.commit()
+    rec.close()
+    rec.heard = {}
+    rec.open()
+    assert rec.heard == {"chat": T0}
+
+
+async def test_the_tab_and_its_mark(client, srv):
+    mark = lambda: client.get("/api/state")    # noqa: E731
+    assert (await (await mark()).json())["status"]["wrapped"] == ""                  # off: nothing to say
+    await client.post("/api/settings", json={"wrapped_on": True})
+    assert (await (await mark()).json())["status"]["wrapped"] == "bad"               # Twitch isn't connected
+    srv.twitch_live.state = "live"
+    srv.twitch_live.auth = {"scopes": ["moderator:read:chatters", "channel:read:redemptions"]}
+    assert (await (await mark()).json())["status"]["wrapped"] == ""
+    await srv.twitch_live.handle("channel.chat.notification", {"notice_type": "brand_new", "chatter_user_id": "1"})
+    assert (await (await mark()).json())["status"]["wrapped"] == "warn"
+    w = await (await client.get("/api/wrapped")).json()
+    assert w["problems"][0]["key"] == "new:brand_new" and {s["name"] for s in w["signals"]} >= {"Follows", "TikTok likes"}
+    await client.post("/api/wrapped/dismiss", json={"key": "new:brand_new"})
+    assert (await (await client.get("/api/wrapped")).json())["problems"] == []
+    srv.twitch_live.missing = {"channel.follow": "gone"}
+    assert (await (await mark()).json())["status"]["wrapped"] == "bad"
+    srv.twitch_live.auth = None
+
+
+async def test_twitch_refusing_and_revoking_is_remembered(srv, monkeypatch):
+    import twitch_live as tl
+    live = tl.TwitchLive({"twitch_client_id": "x", "twitch_client_secret": ""}, srv.CONFIG / "none.json", lambda k, d: None)
+    live.auth = {"user_id": "1", "access_token": "t", "expires": 9e12, "scopes": tl.SCOPES}
+
+    class Resp:
+        def __init__(self, bad):
+            self.status = 400 if bad else 202
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *a):
+            pass
+
+        async def json(self, content_type=None):
+            return {"message": "subscription type removed"}
+
+    class Http:
+        closed = False
+
+        def post(self, url, json, headers):
+            return Resp(json["type"] == "channel.follow")
+
+        def ws_connect(self, *a, **k):
+            return WS()
+
+    class WS:
+        close_code = 1000
+        msgs = [{"metadata": {"message_type": "revocation", "subscription_type": "channel.bits.use"}, "payload": {"subscription": {"status": "version_removed"}}}]
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *a):
+            pass
+
+        async def receive(self, timeout):
+            return aiohttp.WSMessage(aiohttp.WSMsgType.TEXT, json.dumps(self.msgs.pop(0)), None) if self.msgs else aiohttp.WSMessage(aiohttp.WSMsgType.CLOSED, None, None)
+    live.http = Http()
+    await live.subscribe("s")
+    assert live.missing == {"channel.follow": "subscription type removed"}
+    with pytest.raises(ConnectionError):
+        await live.session("wss://x")
+    assert live.revoked == {"channel.bits.use": "version_removed"}
