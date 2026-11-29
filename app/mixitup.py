@@ -31,13 +31,14 @@ TIMEOUT = 5          # seconds MixItUp gets to answer
 LIST_CACHE = 30      # seconds the command list is kept
 TRIGGER_RE = re.compile(r"^[a-z0-9_]{1,30}$")
 MAX_CHAT_COMMANDS = 50
+COLORS = ("mix", "red", "orange", "yellow", "green", "teal", "blue", "purple", "pink", "white")   # commands.html has the shades
 MAX_LINES = 8        # your own lines on the commands overlay
 PERSON_COOLDOWN = 3  # seconds before the same person can run another chat command
 
 
 def check_chat_commands(val):
-    """The tiktok_chat_commands setting: [{"trigger", "id", "cooldown", "label", "show"}]
-    (label and show are for the /tiktok/commands overlay). Returns (clean, error)."""
+    """The tiktok_chat_commands setting: [{"trigger", "id", "cooldown", "label", "show",
+    "color"}] (the last three are for the /tiktok/commands overlay). Returns (clean, error)."""
     if not isinstance(val, list) or len(val) > MAX_CHAT_COMMANDS:
         return None, f"tiktok_chat_commands: a list of up to {MAX_CHAT_COMMANDS}"
     out, seen = [], set()
@@ -62,7 +63,8 @@ def check_chat_commands(val):
             return None, f"tiktok_chat_commands !{trigger}: cooldown between 0 and 3600 seconds"
         seen.add(trigger)
         out.append({"trigger": trigger, "id": cid, "cooldown": cooldown,
-                    "label": " ".join(str(row.get("label") or "").split())[:40], "show": row.get("show") is not False})
+                    "label": " ".join(str(row.get("label") or "").split())[:40], "show": row.get("show") is not False,
+                    "color": row.get("color") if row.get("color") in COLORS else ""})      # "" = from its name
     return out, None
 
 

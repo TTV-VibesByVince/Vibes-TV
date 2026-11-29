@@ -66,25 +66,37 @@ cooling down). It runs the real command.
 
 ## Commands overlay
 
-`/tiktok/commands` is a see-through page that lists your chat commands on
-your stream. Add it as its own browser source or layer, about 480 x 420
-(bigger if you raise its size).
+`/tiktok/commands` shows your chat commands on your stream, see-through, as
+its own browser source or layer. It comes in two styles:
+
+| Address | Style | Source size |
+| --- | --- | --- |
+| `/tiktok/commands` | The one picked in the settings | |
+| `/tiktok/commands?style=panel` | **Slim panel**: your Twitch name, your lines, and a few commands that light up in turn | about 460 x 420 |
+| `/tiktok/commands?style=ribbon` | **Ribbon**: one line with your Twitch name on a tag above it; commands slide past one at a time | about 740 x 170 |
+
+You can use both at once, like the panel on TikTok and the ribbon on Twitch.
+Make the source bigger if you raise the size.
 
 Settings > TikTok > **Commands overlay**:
 
-- **Commands at a time** and **Next ones after**: how many show at once (3 to
-  start with), and how long before the next ones (6 seconds).
-- **Your own lines**: one each, like `Follow = Lightshow`. They stay up above
-  the commands, or take turns with them.
-- The title, size, how see-through it is, and whether it hides while you're
-  not live on TikTok.
+- **Your own lines**: one each, like `Follow = Lightshow`. The first has a
+  heart and always shows. The panel shows the others under it; on the ribbon
+  they take turns with the commands.
+- **Lightning** traces that first line every 5 seconds, in the border's color.
+  Change how often, or turn it off.
+- Your Twitch name (type it the way you want it to look), how long each
+  command is up, how many the panel shows, the size, how dark it is, a rainbow
+  cycle, and whether it hides while you're not live on TikTok.
 
 Under **Chat commands**, type what each one does ("Blue lights") and untick
-**Show** to leave one off. Saved changes appear on the overlay right away.
+**Show** to leave one off. **Auto color** takes the color from the command's
+name or what it does (`!blue`, "Blue lights"); with no color in it, it gets
+the purple, pink and cyan mix. Saved changes appear right away.
 
-Its address can override some of these for one source: `?per=1`,
-`&seconds=4`, `&scale=1.2`, `&opacity=0.4`, `&hide=1`. With `?sample=1` it
-shows made-up commands if you haven't set any up.
+The address can override some of these for one source: `&per=1`,
+`&seconds=4`, `&scale=1.2`, `&opacity=0.4`, `&hide=1`, `&lightning=0`. With
+`&sample=1` it shows made-up commands if you haven't set any up.
 
 ## Set it up
 

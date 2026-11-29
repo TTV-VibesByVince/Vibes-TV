@@ -156,13 +156,16 @@ SCHEMA = {
     "tiktok_command_gift_coins": (float, 1.0),    # smaller gifts (coins, combo total) don't run the gift command
     "tiktok_chat_commands": (list,  []),          # [{"trigger": "blue", "id": command id, "cooldown": seconds, "label", "show"}]
     # the commands overlay (/tiktok/commands)
-    "tiktok_cmds_title":    (str,   "Chat commands"),
+    "tiktok_cmds_style":    (str,   "panel"),     # panel | ribbon
+    "tiktok_cmds_name":     (str,   ""),          # the Twitch name on it ("" = none)
     "tiktok_cmds_lines":    (str,   ""),          # your own lines, "Follow = Lightshow", one a line
-    "tiktok_cmds_pin":      (bool,  True),        # keep those lines up while the commands take turns
-    "tiktok_cmds_per":      (float, 3.0),         # how many at a time
-    "tiktok_cmds_seconds":  (float, 6.0),         # before the next ones
+    "tiktok_cmds_per":      (float, 3.0),         # how many at a time (panel)
+    "tiktok_cmds_seconds":  (float, 3.0),         # each command's turn
+    "tiktok_cmds_lightning": (bool, True),        # lightning around the first of your own lines
+    "tiktok_cmds_lightning_seconds": (float, 5.0),
+    "tiktok_cmds_rainbow":  (bool,  False),
     "tiktok_cmds_scale":    (float, 1.0),
-    "tiktok_cmds_opacity":  (float, 0.6),
+    "tiktok_cmds_opacity":  (float, 0.58),
     "tiktok_cmds_hide_offline": (bool, False),
     # Text to speech (optional): TikTok chat and /tts read aloud with Edge voices
     "tts_enabled":          (bool,  False),
@@ -229,7 +232,7 @@ LIMITS = {"card_seconds": (2, 60), "raid_seconds": (4, 60),
           "sub_seconds": (3, 60), "bits_seconds": (3, 60), "welcome_seconds": (2, 30),
           "streak_seconds": (3, 60), "modiversary_seconds": (4, 60), "gigantify_seconds": (3, 60),
           "overlay_scale": (0.5, 2), "overlay_opacity": (0.2, 1), "overlay_seconds": (2, 30), "overlay_darken": (0, 0.9),
-          "tiktok_cmds_per": (1, 8), "tiktok_cmds_seconds": (2, 60), "tiktok_cmds_scale": (0.5, 3),
+          "tiktok_cmds_per": (1, 8), "tiktok_cmds_seconds": (1.5, 60), "tiktok_cmds_lightning_seconds": (2, 120), "tiktok_cmds_scale": (0.5, 3),
           "tiktok_cmds_opacity": (0, 1),
           "tiktok_min_coins": (0, 1000000), "tiktok_command_gift_coins": (0, 1000000),
           "tts_rate": (-50, 100), "tts_volume": (0, 1), "tts_max_chars": (20, 300), "tts_cooldown": (0, 600),
@@ -581,7 +584,10 @@ class Settings:
             if key == "tts_blocked" and len(val) > 4000:
                 errors.append("tts_blocked: too long")
                 continue
-            if (key == "tiktok_cmds_title" and len(val) > 40) or (key == "tiktok_cmds_lines" and len(val) > 1000):
+            if key == "tiktok_cmds_style" and val not in ("panel", "ribbon"):
+                errors.append("tiktok_cmds_style: panel or ribbon")
+                continue
+            if (key == "tiktok_cmds_name" and len(val) > 40) or (key == "tiktok_cmds_lines" and len(val) > 1000):
                 errors.append(f"{key}: too long")
                 continue
             if key == "mixitup_url" and val and not mixitup.URL_RE.match(val.strip()):
@@ -669,11 +675,12 @@ def hype_video(screen="tv"):
 
 def commands_info():
     """What the /tiktok/commands overlay shows (words only, no MixItUp ids)."""
-    return {"title": S["tiktok_cmds_title"], "lines": mixitup.overlay_lines(S["tiktok_cmds_lines"]),
-            "pin": S["tiktok_cmds_pin"], "per": int(S["tiktok_cmds_per"]), "seconds": S["tiktok_cmds_seconds"],
+    return {"style": S["tiktok_cmds_style"], "name": S["tiktok_cmds_name"], "lines": mixitup.overlay_lines(S["tiktok_cmds_lines"]),
+            "lightning": S["tiktok_cmds_lightning"], "lightning_seconds": S["tiktok_cmds_lightning_seconds"],
+            "rainbow": S["tiktok_cmds_rainbow"], "per": int(S["tiktok_cmds_per"]), "seconds": S["tiktok_cmds_seconds"],
             "scale": S["tiktok_cmds_scale"], "opacity": S["tiktok_cmds_opacity"],
             "hide_offline": S["tiktok_cmds_hide_offline"],
-            "commands": [{"left": "!" + r["trigger"], "right": r.get("label", "")}
+            "commands": [{"left": "!" + r["trigger"], "right": r.get("label", ""), "color": r.get("color", "")}
                          for r in S["tiktok_chat_commands"] if r.get("show", True)]}
 
 

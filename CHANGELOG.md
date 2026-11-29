@@ -6,12 +6,16 @@ working in later ones.
 
 ## 2.7 (2026-11-28)
 
-- **Commands overlay** (`/tiktok/commands`): a see-through list of your TikTok
-  chat commands for your stream, with its own address, separate from the main
-  overlay. A few show at a time and they take turns. Your own lines, like
-  "Follow = Lightshow", stay up above them. Set it up in Settings > TikTok >
-  **Commands overlay**; each chat command now has a box for what it does and
-  a **Show** box to leave it off.
+- **Commands overlay** (`/tiktok/commands`): your TikTok chat commands on
+  your stream, see-through, with its own address, separate from the main
+  overlay. Two styles: a **slim panel** and a **ribbon**, both with your
+  Twitch name. Set it up in Settings > TikTok > **Commands overlay**.
+  - The border takes the color of the command that's up. It's picked from
+    the command's name (`!blue` is blue), or you choose it.
+  - Your own line, like "Follow = Lightshow", always shows, and **lightning**
+    in the border's color traces it every 5 seconds.
+  - Each chat command has a box for what it does, a color, and a **Show** box.
+- The Poppins font (for that overlay) is served locally, like the others.
 
 ## 2.6 (2026-11-27)
 

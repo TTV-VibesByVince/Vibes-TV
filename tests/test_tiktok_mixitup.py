@@ -188,7 +188,7 @@ async def test_chat_command_settings(client, srv):
     r = await (await client.post("/api/settings", json={"tiktok_chat_commands": [
         {"trigger": "!Blue", "id": BLUE_ID, "cooldown": "5"}, {"trigger": "", "id": ""}]})).json()
     assert r["ok"] and r["settings"]["tiktok_chat_commands"] == [
-        {"trigger": "blue", "id": BLUE_ID, "cooldown": 5.0, "label": "", "show": True}]
+        {"trigger": "blue", "id": BLUE_ID, "cooldown": 5.0, "label": "", "show": True, "color": ""}]
 
 
 async def test_pretend_chat_button(client, srv, mixitup):
@@ -212,8 +212,9 @@ async def test_commands_overlay(client, srv):
     assert (await ws.receive_json())["commands"]["lines"] == []
     r = await (await client.post("/api/settings", json={
         "tiktok_cmds_lines": "Follow = Lightshow\n\nBe kind\n", "tiktok_chat_commands": [
-            {"trigger": "blue", "id": BLUE_ID, "label": "  Blue   lights "},
-            {"trigger": "secret", "id": RED_ID, "show": False}]})).json()
+            {"trigger": "blue", "id": BLUE_ID, "label": "  Blue   lights ", "color": "teal"},
+            {"trigger": "secret", "id": RED_ID, "show": False},
+            {"trigger": "odd", "id": RED_ID, "color": "url(x)"}]})).json()
     assert r["ok"]
     for _ in range(5):                                  # an open overlay updates by itself
         ev = await ws.receive_json(timeout=3)
@@ -221,17 +222,20 @@ async def test_commands_overlay(client, srv):
             break
     info = ev["commands"]
     assert info["lines"] == [{"left": "Follow", "right": "Lightshow"}, {"left": "Be kind", "right": ""}]
-    assert info["commands"] == [{"left": "!blue", "right": "Blue lights"}]
+    assert info["commands"] == [{"left": "!blue", "right": "Blue lights", "color": "teal"},
+                                {"left": "!odd", "right": "", "color": ""}]     # only the known colors
+    assert info["style"] == "panel" and info["lightning"] and info["lightning_seconds"] == 5
     assert BLUE_ID not in str(ev)                       # words only, no MixItUp ids
     await ws.close()
 
 
 async def test_commands_saved_before_2_7_still_show(client, srv):
     chat_setup(srv)                                     # rows with no label or show
-    assert srv.commands_info()["commands"] == [{"left": "!blue", "right": ""}, {"left": "!red", "right": ""}]
+    assert srv.commands_info()["commands"] == [
+        {"left": "!blue", "right": "", "color": ""}, {"left": "!red", "right": "", "color": ""}]
 
 
 async def test_commands_overlay_settings(client, srv):
     for bad in ({"tiktok_cmds_per": 9}, {"tiktok_cmds_seconds": 0}, {"tiktok_cmds_opacity": 2},
-                {"tiktok_cmds_title": "x" * 41}, {"tiktok_cmds_lines": "x" * 1001}):
+                {"tiktok_cmds_name": "x" * 41}, {"tiktok_cmds_style": "reel"}, {"tiktok_cmds_lightning_seconds": 1}, {"tiktok_cmds_lines": "x" * 1001}):
         assert not (await (await client.post("/api/settings", json=bad)).json())["ok"], bad
