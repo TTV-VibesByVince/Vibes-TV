@@ -41,6 +41,7 @@ CREATE TABLE IF NOT EXISTS counts (person INTEGER, thing INTEGER, slot INTEGER, 
 CREATE TABLE IF NOT EXISTS badges (person INTEGER, badge TEXT, version TEXT, first_seen INTEGER, had INTEGER,
     PRIMARY KEY (person, badge, version)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS moments (id INTEGER PRIMARY KEY, at INTEGER, stream INTEGER, platform TEXT, kind TEXT, person INTEGER, n REAL, note TEXT);
+CREATE TABLE IF NOT EXISTS waiting (id TEXT PRIMARY KEY, at INTEGER, person INTEGER, thing TEXT, cost INTEGER);
 CREATE TABLE IF NOT EXISTS missed (key TEXT PRIMARY KEY, started INTEGER);
 CREATE VIEW IF NOT EXISTS v_totals AS SELECT t.person, m.name AS metric, s.day, s.stream, s.platform, t.n
     FROM totals t JOIN things m ON m.id = t.metric JOIN slots s ON s.id = t.slot;
@@ -48,12 +49,17 @@ CREATE VIEW IF NOT EXISTS v_counts AS SELECT c.person, t.kind, t.name, t.label, 
     FROM counts c JOIN things t ON t.id = c.thing JOIN slots s ON s.id = c.slot;
 """
 VERSION = "1"
-TABLES = {"meta", "slots", "people", "streams", "stream_keys", "totals", "counts", "things", "badges", "moments", "missed"}
+TABLES = {"meta", "slots", "people", "streams", "stream_keys", "totals", "counts", "things", "badges", "moments", "missed", "waiting"}
 SAME_STREAM = 45 * 60       # back live within this long: the same stream (a dropped connection), not a new one
 MAX_GAP = 180               # the longest stretch one check can vouch for, in seconds
 KEEP_DAILY = 7              # nightly backups kept; the first of each month is kept for a year
 KEEP_MONTHLY = 12
 BIG_CHEER, BIG_GIFT = 500, 5
+WAIT_DAYS = 90              # how long a reward can wait in your queue and still be refunded here
+# Twitch's built-in rewards
+BUILT_IN = {"send_highlighted_message": "Highlight my message", "single_message_bypass_sub_mode": "Message in sub-only chat",
+            "random_sub_emote_unlock": "Unlock a random emote", "chosen_sub_emote_unlock": "Choose an emote to unlock",
+            "chosen_modified_sub_emote_unlock": "Modify an emote"}
 COMMAND_RE = re.compile(r"^!([a-z0-9_]{1,30})(?:\s|$)", re.I)
 MISSES = 5                  # checks in a row that say 'not live' before a stream is over (Twitch is slow to notice a start)
 TESTERS = {"tiktok_tester"}
@@ -74,6 +80,7 @@ def forget(db, pid, names=()):
     """Erase everything about one person in an open database (the channel's totals stay)."""
     for table in ("totals", "counts", "badges", "moments"):
         db.execute(f"DELETE FROM {table} WHERE person = ?", (pid,))
+    db.execute("UPDATE waiting SET person = 0 WHERE person = ?", (pid,))          # a refund still comes off the channel's total
     for name in filter(None, names):                          # recaps with their name in them
         db.execute("DELETE FROM moments WHERE note IS NOT NULL AND instr(lower(note), ?) > 0", (json.dumps(name.lower())[1:-1],))
     db.execute("UPDATE people SET off = 1, login = NULL, name = NULL, avatar = NULL, first_seen = NULL WHERE id = ?", (pid,))
@@ -435,8 +442,41 @@ class Recorder:
             level = int(ev.get("level") or 0)
             self.tally(P, 0, "best_hype_level", level, best=True)
             self.moment(P, "hype_train", 0, level)
+        elif sub_type == "channel.channel_points_custom_reward_redemption.add":
+            self.redeemed(ev, (ev.get("reward") or {}).get("id"), (ev.get("reward") or {}).get("title"), (ev.get("reward") or {}).get("cost"),
+                          waits=ev.get("status") == "unfulfilled")
+        elif sub_type == "channel.channel_points_custom_reward_redemption.update":
+            self.settled(ev)
+        elif sub_type == "channel.channel_points_automatic_reward_redemption.add":
+            kind = (ev.get("reward") or {}).get("type") or ""
+            self.redeemed(ev, "twitch:" + kind if kind else "", BUILT_IN.get(kind, kind.replace("_", " ").capitalize()), (ev.get("reward") or {}).get("channel_points"))
         elif sub_type == "channel.shoutout.create":
             self.count(P, 0, "shoutout", (ev.get("to_broadcaster_user_login") or "").lower(), label=ev.get("to_broadcaster_user_name") or "")
+
+    def redeemed(self, ev, reward, title, cost, waits=False):
+        """A channel point reward. Never what they typed with it."""
+        pid, cost = self.who("twitch", ev.get("user_id"), ev.get("user_login"), ev.get("user_name")), int(cost or 0)
+        if pid is None or not reward:
+            return
+        self.tally("twitch", pid, "redemptions")
+        self.tally("twitch", pid, "points_spent", cost)
+        self.count("twitch", pid, "reward", reward, 1, title or "")
+        if waits and ev.get("id"):                             # in your queue: it could still be refunded
+            now = int(self.clock())
+            self.db.execute("DELETE FROM waiting WHERE at < ?", (now - WAIT_DAYS * 86400,))
+            self.db.execute("INSERT OR REPLACE INTO waiting VALUES (?, ?, ?, ?, ?)", (ev["id"], now, pid, reward, cost))
+
+    def settled(self, ev):
+        """You (or a mod) approved or rejected one in the queue: a rejected one is refunded, so it doesn't count."""
+        row = self.db.execute("SELECT person, thing, cost FROM waiting WHERE id = ?", (ev.get("id"),)).fetchone()
+        if not row or ev.get("status") not in ("fulfilled", "canceled"):
+            return
+        self.db.execute("DELETE FROM waiting WHERE id = ?", (ev["id"],))
+        if ev["status"] == "canceled":
+            pid, reward, cost = row
+            self.tally("twitch", pid, "redemptions", -1)
+            self.tally("twitch", pid, "points_spent", -cost)
+            self.count("twitch", pid, "reward", reward, -1)
 
     def notice(self, ev):
         P, kind = "twitch", ev.get("notice_type")
@@ -704,11 +744,13 @@ class Recorder:
             "missed": [r[0] for r in q("SELECT started FROM missed ORDER BY started DESC LIMIT 20")],
             "people": q("SELECT count(*) FROM people WHERE off = 0")[0][0], "opted_out": q("SELECT count(*) FROM people WHERE off = 1")[0][0],
             "hours": round(total("live_seconds") / 3600, 1), "peak": best("peak_viewers"),
-            "totals": {m: total(m) for m in ("messages", "emotes", "follows", "subs", "prime_subs", "resubs", "gifts", "bits", "raids", "likes", "coins", "shares", "commands")},
+            "totals": {m: total(m) for m in ("messages", "emotes", "follows", "subs", "prime_subs", "resubs", "gifts", "bits", "raids", "likes", "coins", "shares", "commands",
+                                             "redemptions", "points_spent")},
             "best": {m: best(m) for m in ("watch_streak", "best_hype_level", "best_raid", "best_cheer")},
             "badges": q("SELECT count(*) FROM badges WHERE had = 0")[0][0],
             "watching": bool(q("SELECT 1 FROM v_totals WHERE metric = 'watch_seconds' LIMIT 1")),
-            "top": {"messages": top("messages"), "watch_streak": top("watch_streak", "max"), "watch_seconds": top("watch_seconds")},
-            "emotes": things("emote"), "commands": things("command"), "games": things("game_seconds"),
+            "top": {"messages": top("messages"), "watch_streak": top("watch_streak", "max"), "watch_seconds": top("watch_seconds"),
+                    "redemptions": top("redemptions")},
+            "emotes": things("emote"), "commands": things("command"), "games": things("game_seconds"), "rewards": things("reward"),
         })
         return out

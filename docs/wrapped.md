@@ -24,8 +24,9 @@ You'd be keeping information about your viewers for a year, so:
 ## Start
 
 1. Connect Twitch on the **Setup** tab. If you connected before version 2.8,
-   disconnect and connect again: it asks for one new permission, to see who's
-   in chat. Without it, viewers who don't talk aren't counted.
+   disconnect and connect again: it asks for two new permissions, to see who's
+   in chat and which channel point rewards are redeemed. Without them, viewers
+   who don't talk, or rewards, aren't counted.
 2. Put your bots in **Credits > Never put these in the credits**. The same
    list keeps them out of Wrapped.
 3. Switch on **Record my year** and save. The count starts then. Switching it
@@ -46,6 +47,7 @@ Totals for each person, each stream and each day. **Never what people say.**
 | Watching | Minutes in chat, talking or not (Twitch) |
 | Streaks | The highest watch streak each person shares. Twitch only sends it when they share it. |
 | Badges | The first time each badge appears beside someone's name. Ones they had the first time Vibe TV saw them don't count as earned. |
+| Channel points | Each reward, who redeemed it and the points spent, including Twitch's own like highlighted messages. Rejected ones are taken back off. Never what they typed with it. |
 | Support | Follows, subs, months, gifted subs, bits, raids, hype trains, shoutouts, modiversaries |
 | TikTok LIVE | Likes, gifts and coins, follows, subs, shares, messages, commands |
 | Vibe TV | MixItUp commands run from TikTok, Be right back recaps and paintings, Vibesmas trains |

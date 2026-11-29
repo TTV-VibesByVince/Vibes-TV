@@ -650,7 +650,7 @@
     <h2>Let your viewers know</h2>
     <p class="hint">Anyone can type <span class="mono">!wrapped off</span> in your Twitch or TikTok chat: everything about them is erased, backups included, and they
       aren't recorded again unless they type <span class="mono">!wrapped on</span>. Put this in your channel panels or a timed chat message:</p>
-    <div class="addr"><input type="text" class="mono" readonly id="wrNotice" value="I'm counting stats for a year-end Wrapped: messages sent, emotes, streams watched, streaks, badges, follows, subs, bits and gifts. Never what you say. Type !wrapped off to be left out and erased."><div class="row"><button onclick="copy($('wrNotice').value)">Copy</button></div></div>
+    <div class="addr"><input type="text" class="mono" readonly id="wrNotice" value="I'm counting stats for a year-end Wrapped: messages sent, emotes, streams watched, streaks, badges, channel points, follows, subs, bits and gifts. Never what you say. Type !wrapped off to be left out and erased."><div class="row"><button onclick="copy($('wrNotice').value)">Copy</button></div></div>
     <div class="row" style="margin-top:12px"><input type="text" id="wrName" placeholder="Someone's name" maxlength="60" spellcheck="false" style="flex:1;min-width:160px"><button class="danger" onclick="wrForget()">Erase this person</button></div>
     <div class="result" id="wrForgetRes"></div>
   </section>
@@ -1364,7 +1364,8 @@ async function loadWrapped() {
   const h = [];
   if (w.started) h.push(`Counting since <b>${wrDate(w.started)}</b>`);
   if (w.on && w.twitch !== "live") h.push("<b>Twitch isn't connected</b>, so Twitch isn't being counted. Connect it on the Setup tab.");
-  if (w.on && w.twitch === "live" && !w.chatters) h.push("<b>Viewers who don't talk aren't counted yet.</b> On the Setup tab, disconnect Twitch and connect it again: it asks for one new permission, to see who's in chat.");
+  const lacks = [!w.chatters && "viewers who don't talk", !w.rewards_allowed && "channel point rewards"].filter(Boolean);
+  if (w.on && w.twitch === "live" && lacks.length) h.push(`<b>Not counted yet: ${lacks.join(" and ")}.</b> On the Setup tab, disconnect Twitch and connect it again: it asks for the permission.`);
   if (w.last_stream) h.push(`Last stream: ${w.last_stream.platform === "tiktok" ? "TikTok" : "Twitch"}, ${wrDate(w.last_stream.started)}`);
   if ((w.missed || []).length) h.push(`<b>Streams that weren't recorded:</b> ${w.missed.map(wrDate).map(esc).join(" · ")}`);
   if (w.on) h.push(`Emotes known: ${wrNum(w.emotes_known)} from 7TV, BTTV and FFZ, plus all of Twitch's`);
@@ -1374,7 +1375,7 @@ async function loadWrapped() {
   if (w.totals) {
     const s = w.streams || {}, t = w.totals, add = (label, n) => { if (n) c.push(`<span>${label} <b>${typeof n === "number" ? wrNum(n) : esc(n)}</b></span>`); };
     add("Twitch streams", s.twitch); add("TikTok lives", s.tiktok); add("Hours live", w.hours ? String(w.hours) : 0); add("People", w.people); add("Messages", t.messages); add("Emotes", t.emotes);
-    add("Commands", t.commands); add("Follows", t.follows); add("Subs", t.subs + t.prime_subs + t.resubs); add("Gifted subs", t.gifts); add("Bits", t.bits); add("Raids", t.raids);
+    add("Commands", t.commands); add("Rewards redeemed", t.redemptions); add("Points spent", t.points_spent); add("Follows", t.follows); add("Subs", t.subs + t.prime_subs + t.resubs); add("Gifted subs", t.gifts); add("Bits", t.bits); add("Raids", t.raids);
     add("TikTok likes", t.likes); add("TikTok coins", t.coins); add("Shares", t.shares); add("Badges earned", w.badges); add("Best watch streak", w.best.watch_streak); add("Peak viewers", w.peak);
     add("Best hype train", w.best.best_hype_level ? "level " + w.best.best_hype_level : 0); add("Opted out", w.opted_out);
   }
@@ -1384,6 +1385,7 @@ async function loadWrapped() {
   const hrs = n => n >= 3600 ? (n / 3600).toFixed(1) + " h" : Math.round(n / 60) + " min";
   $("wrTops").innerHTML = !w.top ? "" : list("Top emotes", w.emotes.map(e => `<li>${e.url ? `<img src="${esc(e.url)}" alt="" loading="lazy"> ` : ""}${esc(e.name)} <span class="hint">${wrNum(e.n)}</span></li>`))
     + list("Most messages", ppl(w.top.messages, wrNum)) + list("Longest watch streak", ppl(w.top.watch_streak, n => wrNum(n) + " streams")) + list("Most time watched", ppl(w.top.watch_seconds, hrs))
+    + list("Top rewards", w.rewards.map(e => `<li>${esc(e.name)} <span class="hint">${wrNum(e.n)}</span></li>`)) + list("Most rewards redeemed", ppl(w.top.redemptions, wrNum))
     + list("Top commands", w.commands.map(e => `<li>!${esc(e.name)} <span class="hint">${wrNum(e.n)}</span></li>`)) + list("Most streamed", w.games.map(e => `<li>${esc(e.name)} <span class="hint">${hrs(e.n)}</span></li>`));
   const sel = $("wrList"), was = sel.value;
   sel.innerHTML = w.backups.map(b => `<option value="${esc(b.name)}">${esc(b.name.replace(/^wrapped-|\.db$/g, ""))} (${fmtSize(b.size)})</option>`).join("") || '<option value="">No backups yet</option>';

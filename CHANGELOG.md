@@ -8,13 +8,13 @@ working in later ones.
 
 - **Wrapped: record your year** (new Settings tab, off until you switch it
   on). Counts messages, emotes (Twitch, 7TV, BTTV and FFZ), commands, time
-  watched, watch streaks, badges, follows, subs, gifts, bits, raids, hype
+  watched, watch streaks, badges, channel point rewards, follows, subs, gifts, bits, raids, hype
   trains, categories and more, on Twitch and TikTok LIVE, for a Wrapped show
   at the end of the year. It saves totals, never what people say.
   - `!wrapped off` in chat erases a person, backups included.
   - Nightly backups, download and restore. Streams it missed are listed.
-  - Reconnect Twitch on the Setup tab to count viewers who don't talk: it
-    asks for one new permission, to see who's in chat.
+  - Reconnect Twitch on the Setup tab to count viewers who don't talk and
+    channel point rewards: it asks for those two permissions.
 - If Twitch sends the same event twice, it's only used once.
 
 ## 2.7 (2026-11-28)

@@ -142,6 +142,52 @@ def test_anonymous_gifts_count_for_the_channel_only(rec):
     assert n(rec, "gifts") == 5 and rec.db.execute("SELECT count(*) FROM people").fetchone()[0] == 0
 
 
+# ── channel points ──
+
+CP = "channel.channel_points_"
+
+
+def redeem(rec, rid, uid="1", login="pal", status="unfulfilled", reward="r1", title="Hydrate", cost=100):
+    rec.record("twitch", CP + "custom_reward_redemption.add", {
+        "id": rid, "user_id": uid, "user_login": login, "user_name": login.title(), "user_input": "myprivatewords", "status": status,
+        "reward": {"id": reward, "title": title, "cost": cost, "prompt": "p"}, "redeemed_at": "2026-12-01T00:00:00Z"})
+
+
+def settle_reward(rec, rid, status):
+    rec.record("twitch", CP + "custom_reward_redemption.update", {"id": rid, "user_id": "1", "user_login": "pal", "status": status, "reward": {"id": "r1"}})
+
+
+def test_rewards_and_refunds(rec):
+    redeem(rec, "a")
+    redeem(rec, "b")
+    redeem(rec, "c", uid="2", login="other", status="fulfilled", cost=500, reward="r2", title="Light show")
+    redeem(rec, "d", uid="9", login="nightbot")
+    rec.record("twitch", CP + "automatic_reward_redemption.add", {"id": "e", "user_id": "1", "user_login": "pal", "message": {"text": "myprivatewords"},
+                                                                  "reward": {"type": "send_highlighted_message", "channel_points": 50, "emote": None}})
+    assert n(rec, "redemptions") == 4 and n(rec, "redemptions", "1") == 3 and n(rec, "points_spent") == 750
+    settle_reward(rec, "a", "canceled")
+    settle_reward(rec, "a", "canceled")                              # only once
+    settle_reward(rec, "b", "fulfilled")
+    settle_reward(rec, "b", "canceled")                              # already settled
+    settle_reward(rec, "never-seen", "canceled")                     # redeemed before the count began
+    assert n(rec, "redemptions", "1") == 2 and n(rec, "redemptions") == 3 and n(rec, "points_spent") == 650
+    assert counts(rec, "reward") == {"r1": 1, "r2": 1, "twitch:send_highlighted_message": 1}
+    redeem(rec, "f", title="Hydrate!!")                              # renamed: the same reward, with its new name
+    s = rec.summary()
+    assert s["rewards"][0] == {"name": "Hydrate!!", "url": "", "n": 2} and "Highlight my message" in [r["name"] for r in s["rewards"]]
+    rec.commit()
+    assert "myprivatewords" not in everything(rec.path)
+
+
+def test_a_refund_after_opting_out(rec):
+    redeem(rec, "a")
+    say(rec, "!wrapped off")
+    settle_reward(rec, "a", "canceled")
+    assert n(rec, "redemptions") == 0 and n(rec, "redemptions", "1") == 0
+    redeem(rec, "b")
+    assert n(rec, "redemptions") == 1 and n(rec, "redemptions", "1") == 0
+
+
 # ── streams ──
 
 def test_streams_time_and_dropped_connections(rec):

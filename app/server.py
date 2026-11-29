@@ -2395,6 +2395,7 @@ async def api_test_tiktok(request):
 async def api_wrapped(request):
     rec.commit()
     return web.json_response({**rec.summary(), "twitch": twitch_live.state, "chatters": twitch_live.status()["chatters"],
+                              "rewards_allowed": twitch_live.status()["rewards"],
                               "tiktok": bool(S["tiktok_enabled"])})
 
 
