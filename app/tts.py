@@ -139,6 +139,16 @@ class Speaker:
         self.wake.set()
         return True, None
 
+    def announce(self, text, screen=None):
+        """Vibe TV's own lines, like the roulette's "And the winner is…": no chat
+        filters, read before the chat that's waiting, and works with chat reading off."""
+        text = re.sub(r"\s+", " ", (text or "").strip())[:200]
+        if not text:
+            return False
+        self.waiting.appendleft({"spoken": text, "text": text, "from": "", "source": "vibetv", "screen": screen, "at": time.monotonic()})
+        self.wake.set()
+        return True
+
     def skip(self):
         """Stop the message being read now (the next one follows)."""
         self.skip_now.set()

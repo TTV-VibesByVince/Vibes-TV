@@ -64,11 +64,15 @@ def srv(monkeypatch):
     monkeypatch.setattr(server, "rec", server.wrapped.Recorder(server.S, server.CONFIG / "wrapped.db",
                                                                lambda: server.credits_ignored(server.S["credits_ignore"])))
     monkeypatch.setattr(server, "PROFILES", {})
+    monkeypatch.setattr(server, "FOLLOWS", {})
+    monkeypatch.setattr(server, "game", server.rl_game.Roulette(server.S, lambda kind, data: server.roulette_event(kind, data)))
+    server.ROULETTE_WINNERS.clear()
+    server.ROULETTE_LOG.unlink(missing_ok=True)
     server.hook_up()
     monkeypatch.setattr(server, "mixit", server.mixitup.MixItUp(server.S, lambda: server.tv.session))
     monkeypatch.setattr(server, "tiktok", server.TikTokWatcher(
         server.S, lambda ev: server.tv.dispatch(ev, limit=True),
-        chat=lambda who, text: server.speaker.say(text, who["display"], source="tiktok"),
+        chat=lambda who, text: server.tiktok_chat(who, text),
         stats=server.tiktok_stats, command=lambda *a, **k: server.mixit.trigger(*a, **k),
         record=lambda *a, **k: server.rec.record("tiktok", *a, **k)))
     server.mixit.on_run = lambda kind: server.rec.record("command_ran", kind)

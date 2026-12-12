@@ -41,7 +41,9 @@ def test_chat_badges():
     assert badges(chat("regular", "subscriber")) == []
     assert badges(chat("vibesbyvince", "broadcaster", "moderator")) == []   # not you
     shared = chat("othermod", "moderator", source_broadcaster_user_id="999")
-    assert tl.translate("channel.chat.message", shared) == []                # another channel's chat: nothing at all
+    got = tl.translate("channel.chat.message", {**shared, "source_broadcaster_user_login": "pal"})
+    assert [k for k, _ in got] == ["chat"]                                  # another channel's chat: only for the roulette's !join
+    assert got[0][1]["shared"] == "pal" and got[0][1]["mod"] is False      # their mods aren't ours
     lead = badges(chat("headmod", "lead_moderator", "subscriber"))      # a lead mod's own badge
     assert lead == [("seen", {"user": {"login": "headmod", "name": "Headmod", "avatar": ""}, "role": "mod"})]
 

@@ -162,6 +162,10 @@
   .tabs button.mark.bad::after { background: #ff465a; }
   #wrSignals { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px 18px; margin-top: 10px; }
   #wrSignals div { display: flex; justify-content: space-between; gap: 10px; }
+  .rlwins { margin: 6px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+  .rlwins li { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 6px 10px; background: var(--card2); border-radius: 10px; }
+  .rlwins img { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; background: #222; }
+  .rlwins span { overflow-wrap: anywhere; }
   .wcols { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 18px; margin-top: 14px; }
   .wcols h3 { margin: 0 0 6px; font-size: 15px; }
   .wcols ol { margin: 0; padding-left: 22px; line-height: 1.7; }
@@ -198,7 +202,7 @@
   </div>
   <nav class="tabs" id="tabs" aria-label="Settings sections">
     <button data-tab="alerts">Alerts</button><button data-tab="overlay">Stream overlay</button><button data-tab="tiktok">TikTok</button>
-    <button data-tab="credits">Credits</button><button data-tab="brb">Be right back</button><button data-tab="vibesmas">Vibesmas</button><button data-tab="wrapped">Wrapped</button><button data-tab="setup">Setup</button>
+    <button data-tab="credits">Credits</button><button data-tab="brb">Be right back</button><button data-tab="vibesmas">Vibesmas</button><button data-tab="roulette">Roulette</button><button data-tab="wrapped">Wrapped</button><button data-tab="setup">Setup</button>
   </nav>
 </header>
 
@@ -643,6 +647,57 @@
       <button onclick="addSched('halloween','10-01','10-31');addSched('holidays','12-01','01-01');addSched('valentine','02-07','02-14');addSched('stpatricks','03-14','03-17')">Add the holiday presets</button></div>
   </section>
 
+  <section class="wide" data-tab="roulette">
+    <h2>Roulette <span class="chip" id="rlChip"><i></i><span>Off</span></span></h2>
+    <p class="hint">A giveaway in the middle of your stream overlay. A mod types <span class="mono">!roulette Steam key</span>, chat types
+      <span class="mono">!join</span> while the timer runs, then the pictures spin and land on a winner. Vibe TV picks the winner, so every screen shows the same one.
+      Twitch chat (a shared chat's other channel too) and TikTok LIVE chat can join.</p>
+    <label class="switch"><span>Listen for the roulette commands<br><span class="hint">Turn off any other roulette widget that uses the same commands.</span></span><input type="checkbox" data-k="roulette_on"></label>
+    <p class="hint" style="margin-top:10px">Mods and you: <span class="mono">!roulette 3 Steam keys</span> (three winners) · <span class="mono">!roulette now</span> spins ·
+      <span class="mono">!roulette +30</span> adds time · <span class="mono">!reroll</span> · <span class="mono">!roulettereset</span> cancels · <span class="mono">!roulettetest</span> adds made-up players.
+      Winners type <span class="mono">!claim</span>.</p>
+    <div class="row" style="margin-top:12px;flex-wrap:wrap">
+      <input type="text" id="rlPrize" placeholder="Prize (optional)" maxlength="80" style="flex:1;min-width:180px">
+      <label class="row" style="gap:6px"><span class="hint">Winners</span><select id="rlWinners"></select></label>
+      <button onclick="rlDo('start')">Start</button><button onclick="rlDo('test')">Test with made-up players</button>
+    </div>
+    <div class="row" style="margin-top:8px;flex-wrap:wrap"><button onclick="rlDo('now')">Spin now</button><button onclick="rlDo('more')">+30 seconds</button>
+      <button onclick="rlDo('reroll')">Reroll</button><button class="danger" onclick="rlDo('cancel')">Cancel</button></div>
+    <div class="result" id="rlRes"></div>
+  </section>
+
+  <section class="wide" data-tab="roulette">
+    <h2>How it plays</h2>
+    <div class="grid2" style="grid-template-columns:repeat(auto-fill, minmax(200px, 1fr))">
+      <label class="f"><span>Start command</span><input type="text" class="mono" data-k="roulette_start" maxlength="31" spellcheck="false"></label>
+      <label class="f"><span>Join command</span><input type="text" class="mono" data-k="roulette_join" maxlength="31" spellcheck="false"></label>
+      <label class="f"><span>Time to join <span class="hint">(seconds)</span></span><input type="number" data-k="roulette_lobby" min="10" max="600" step="5"></label>
+      <label class="f"><span>Fewest players <span class="hint">(to spin)</span></span><input type="number" data-k="roulette_min" min="1" max="100" step="1"></label>
+      <label class="f"><span>Time to !claim <span class="hint">(seconds, 0 = no claiming)</span></span><input type="number" data-k="roulette_claim" min="0" max="600" step="5"></label>
+      <label class="f"><span>Winners sit out <span class="hint">(rounds, 0 = never)</span></span><input type="number" data-k="roulette_skip" min="0" max="10" step="1"></label>
+      <label class="f"><span>Gold spin from <span class="hint">(players, 0 = never)</span></span><input type="number" data-k="roulette_big" min="0" max="1000" step="1"></label>
+      <label class="f"><span>Size <span class="hint">(0.4 to 2.5)</span></span><input type="number" data-k="roulette_scale" min="0.4" max="2.5" step="0.05"></label>
+    </div>
+    <label class="switch"><span>Followers only<br><span class="hint">Twitch: only people who follow you can join. TikTok viewers always can.</span></span><input type="checkbox" data-k="roulette_followers"></label>
+    <label class="f" style="max-width:320px"><span>… who've followed for at least <span class="hint">(days, 0 = any)</span></span><input type="number" data-k="roulette_follow_days" min="0" max="365" step="1"></label>
+    <label class="switch"><span>Shared chat can join<br><span class="hint">When you share chat, people in the other channel can join too. Only you and your mods can run it.</span></span><input type="checkbox" data-k="roulette_shared"></label>
+    <label class="switch"><span>Say it out loud<br><span class="hint">"Ten seconds left to join!" and "And the winner is…", in the Text to speech voice (TikTok tab).</span></span><input type="checkbox" data-k="roulette_voice"></label>
+    <label class="switch"><span>Ticks and a chime<br><span class="hint">On the overlay, as the reel turns and lands.</span></span><input type="checkbox" data-k="roulette_sound"></label>
+  </section>
+
+  <section class="wide" data-tab="roulette">
+    <h2>When someone wins</h2>
+    <label class="switch"><span>The winner on the TV<br><span class="hint">WINNER above their picture, Congrats beneath, for 8 seconds.</span></span><input type="checkbox" data-k="roulette_tv"></label>
+    <label class="switch"><span>Lights flash their colour<br><span class="hint">Using the colour address on the Alerts tab.</span></span><input type="checkbox" data-k="roulette_lights"></label>
+    <label class="f"><span>Their picture on the Govee curtain <span class="hint">(Govee Light Controller V1.5+, blank for none)</span></span>
+      <input type="text" class="mono" data-k="roulette_curtain_url" placeholder="http://192.168.1.50:8765/gif/avatar?url={avatar}&amp;seconds=20" spellcheck="false"></label>
+    <label class="f"><span>MixItUp command to run <span class="hint">(it gets $roulettewinner, $rouletteprize, $rouletteplatform, $roulettenumber)</span></span><select id="rlCommand"></select></label>
+    <p class="hint">Made-up players in a test never run the MixItUp command or go on the winners list.</p>
+    <div class="addr"><b>On its own <span>· a separate source, like a vertical TikTok scene</span></b><input type="text" class="mono" readonly id="rlUrl"><div class="row"><button onclick="copy($('rlUrl').value)">Copy</button></div></div>
+    <h2 style="margin-top:18px">Winners</h2>
+    <ol class="rlwins" id="rlWins"></ol>
+  </section>
+
   <section class="wide" data-tab="wrapped">
     <h2>Wrapped <span class="chip" id="wrChip"><i></i><span>Off</span></span></h2>
     <p class="hint">Counts your year as it happens, for a Wrapped show at the end of it. It saves totals for each person and stream, and never what
@@ -752,7 +807,7 @@ async function load() {
     else el.value = s[k] ?? "";
   });
   dirty = false; setRes($("saveRes"), null, "");
-  renderStatus(); renderMedia(); renderUrls(); renderThemes(); renderSched(s.theme_schedule || []); renderEvents(); renderRoutes(); renderCredits(); renderSources(); renderReqs(); speedLabel(); renderBrb(); renderVibesmas(); if (location.hash === "#wrapped") loadWrapped(); delete $("mxChat").dataset.live; renderMixItUp();
+  renderStatus(); renderMedia(); renderUrls(); renderThemes(); renderSched(s.theme_schedule || []); renderEvents(); renderRoutes(); renderCredits(); renderSources(); renderReqs(); speedLabel(); renderBrb(); renderVibesmas(); renderRoulette(); if (location.hash === "#wrapped") loadWrapped(); delete $("mxChat").dataset.live; renderMixItUp();
   loadVoices(s.tts_voice);
   if (s.mixitup_url) loadMixItUp(false);
 }
@@ -968,6 +1023,7 @@ async function restore(file) {
 
 function renderStatus() {
   const st = state.status;
+  rlStatus();
   $("ver").textContent = "v" + state.version;
   const tv = $("cTv"); tv.className = "chip " + (st.tvs_connected ? "ok" : "bad");
   tv.lastChild.textContent = st.tvs_connected === 1 ? "1 TV connected" : `${st.tvs_connected} TVs connected`;
@@ -1068,7 +1124,7 @@ function collect() {
   document.querySelectorAll("[data-k]").forEach(el => {
     out[el.dataset.k] = el.type === "checkbox" ? el.checked : el.value;
   });
-  return { ...out, ...collectEvents(), theme_schedule: collectSched(), routes: collectRoutes(), overlay_sizes: collectSizes(), credits_sections: collectCredits(), credits_effects: collectEffects(), alert_sources: collectSources(), brb_games: collectBrbGames(), tiktok_commands: collectTikTokCommands(), tiktok_chat_commands: collectChatCommands(), vibesmas_hype_video: $("vxVideo").value, vibesmas_hype_overlay_video: $("vxOvVideo").value };
+  return { ...out, ...collectEvents(), theme_schedule: collectSched(), routes: collectRoutes(), overlay_sizes: collectSizes(), credits_sections: collectCredits(), credits_effects: collectEffects(), alert_sources: collectSources(), brb_games: collectBrbGames(), tiktok_commands: collectTikTokCommands(), tiktok_chat_commands: collectChatCommands(), roulette_command: $("rlCommand").value, vibesmas_hype_video: $("vxVideo").value, vibesmas_hype_overlay_video: $("vxOvVideo").value };
 }
 
 async function save() {
@@ -1175,6 +1231,39 @@ async function testLights(which) {
 /* ── MixItUp commands for TikTok events ─────────────────────────────── */
 const MX_NAMES = { follow: "follow", sub: "subscription", gift: "gift", share: "share" };
 let MX_COMMANDS = null;
+/* ── Roulette ───────────────────────────────────────────────────────── */
+$("rlWinners").innerHTML = Array.from({ length: 10 }, (_, i) => `<option value="${i + 1}">${i + 1}</option>`).join("");
+$("rlUrl").value = location.origin + "/roulette";
+const RL_PHASE = { idle: "Waiting", lobby: "Lobby open", spin: "Spinning", won: "Winner", done: "Done", failed: "Not enough players" };
+function renderRoulette() {
+  const sel = $("rlCommand"), want = sel.dataset.picked ?? state.settings.roulette_command ?? "";
+  sel.innerHTML = mxOptions(want, "None");
+  sel.value = want;
+  rlStatus();
+  loadRouletteWinners();
+}
+function rlStatus() {
+  if (!state) return;                       // opened straight to this tab: nothing loaded yet
+  const r = (state.status || {}).roulette || {}, on = state.settings.roulette_on;
+  $("rlChip").className = "chip " + (!on ? "" : r.phase && r.phase !== "idle" ? "ok" : "");
+  $("rlChip").lastChild.textContent = !on ? "Off" : (RL_PHASE[r.phase] || "Waiting") + (r.phase === "lobby" ? ` · ${r.count} in` : "") + (r.test ? " (test)" : "");
+}
+async function loadRouletteWinners() {
+  const r = await api("/api/roulette");
+  const when = t => new Date(t * 1000).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  $("rlWins").innerHTML = (r.winners || []).map(w => `<li><img src="${esc(w.avatar || "")}" alt=""><span><b>${esc(w.name)}</b> <span class="hint">${w.platform === "tiktok" ? "TikTok" : "Twitch"}${w.from ? " · from " + esc(w.from) : ""}</span></span><span class="hint">${esc(w.prize || "")}${w.prize ? " · " : ""}${when(w.at)}</span></li>`).join("")
+    || '<li><span></span><span class="hint">No winners yet</span></li>';
+}
+async function rlDo(action) {
+  if (action !== "cancel" && action !== "reroll" && dirty) return toast("Save settings first");
+  const body = action === "start" ? { prize: $("rlPrize").value, winners: +$("rlWinners").value } : action === "test" ? { winners: +$("rlWinners").value } : {};
+  const r = await api("/api/roulette/" + action, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const said = { start: "Lobby open", test: "Test lobby open with made-up players", now: "Spinning", more: "Added 30 seconds", reroll: "Rerolling", cancel: "Cancelled" };
+  setRes($("rlRes"), r.ok, r.ok ? said[action] : action === "reroll" ? "Nothing to reroll yet" : "Only while the lobby is open");
+  setTimeout(() => refresh(false).then(loadRouletteWinners), 600);
+}
+$("rlCommand").addEventListener("change", () => { $("rlCommand").dataset.picked = $("rlCommand").value; markDirty(); });
+
 async function loadMixItUp(fresh) {
   if (fresh && dirty && $("mxList").dataset.url !== document.querySelector('[data-k="mixitup_url"]').value) return toast("Save the address first");
   setRes($("mxList"), null, "Asking MixItUp for its commands…");
@@ -1196,6 +1285,8 @@ function mxOptions(want, none = "None") {
   return opts;
 }
 function renderMixItUp() {
+  const rc = $("rlCommand"), rw = rc.dataset.picked ?? state.settings.roulette_command ?? "";
+  rc.innerHTML = mxOptions(rw, "None"); rc.value = rw;            // the roulette's picker, on its own tab
   const saved = state.settings.tiktok_commands || {};
   document.querySelectorAll("[data-tcmd]").forEach(sel => {
     const want = sel.dataset.picked ?? saved[sel.dataset.tcmd] ?? "";
@@ -1440,9 +1531,10 @@ async function wrForget() {
 $("wrFile").addEventListener("change", e => { const f = e.target.files[0]; e.target.value = ""; if (f) wrRestore(f); });
 
 /* ── tabs ───────────────────────────────────────────────────────────── */
-const TAB_PREVIEW = { alerts: "tv", overlay: "overlay", tiktok: "tiktok", credits: "credits", brb: "brb", vibesmas: "tv" };
+const TAB_PREVIEW = { alerts: "tv", overlay: "overlay", tiktok: "tiktok", credits: "credits", brb: "brb", vibesmas: "tv", roulette: "overlay" };
 function showTab(tab) {
   if (!TAB_PREVIEW[tab] && tab !== "setup" && tab !== "wrapped") tab = "alerts";
+  if (tab === "roulette") rlStatus();
   if (tab === "wrapped") loadWrapped();
   $("tabs").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
   document.querySelectorAll("main > section[data-tab]").forEach(sec => { sec.hidden = !sec.dataset.tab.split(" ").includes(tab); });

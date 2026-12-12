@@ -188,7 +188,7 @@ def test_chat_from_twitch():
     ev = {"broadcaster_user_id": "1", "broadcaster_user_login": "vibesbyvince", "chatter_user_login": "ann",
           "chatter_user_name": "Ann", "badges": [{"set_id": "subscriber"}], "message": {"text": "!guess 8:42"}}
     assert tl.translate("channel.chat.message", ev) == [
-        ("chat", {"user": {"login": "ann", "name": "Ann", "avatar": ""}, "text": "!guess 8:42", "mod": False})]
+        ("chat", {"user": {"login": "ann", "name": "Ann", "avatar": ""}, "text": "!guess 8:42", "mod": False, "user_id": "", "color": ""})]
     ev.update(chatter_user_login="vibesbyvince", chatter_user_name="VibesByVince", badges=[])
     assert tl.translate("channel.chat.message", ev)[0][1]["mod"] is True       # you
 

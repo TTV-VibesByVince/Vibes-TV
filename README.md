@@ -114,7 +114,7 @@ Synology Container Manager, plain Docker Compose and updating: [install guide](d
 
 **Under the hood.** One small Python server (aiohttp) and three web pages (TV, overlay, settings), no database. The image is built by GitHub for Intel/AMD and ARM, and rebuilt weekly with the newest yt-dlp. Fonts are bundled, so the TV page works without internet. Lite mode keeps animations smooth on TV sticks and smart TVs. Optional password for the settings page.
 
-## Status: 2.8
+## Status: 2.9
 
 > [!IMPORTANT]
 > Vibe TV is young. It works and it's tested, but it is a hobby project made for one channel first, so expect rough edges. The [changelog](CHANGELOG.md) lists what changed in each version.
@@ -180,6 +180,7 @@ Still stuck? [Open an issue](https://github.com/TTV-VibesByVince/Vibes-TV/issues
 | [Be right back](docs/brb.md) | A BRB screen with a countdown and games for chat while you're away |
 | [Vibesmas Express](docs/vibesmas.md) | Holiday alerts as a train, and a hype train video |
 | [Wrapped](docs/wrapped.md) | Record your channel's year (optional), for a Wrapped show |
+| [Roulette](docs/roulette.md) | A giveaway chat joins with `!join`, on your stream overlay |
 | [Text to speech](docs/tts.md) | TikTok chat and `/tts` read aloud with Edge voices (optional) |
 | [Lights](docs/lights.md) | Room lights that follow each event |
 | [Make it yours](docs/customize.md) | Text, colours, themes, schedule, backup |

@@ -74,12 +74,19 @@ def translate(sub_type, ev):
     elif sub_type == "channel.chat.message":
         badges = {b.get("set_id") for b in ev.get("badges") or []}
         who = person(ev.get("chatter_user_login"), ev.get("chatter_user_name"))
-        if ev.get("source_broadcaster_user_id") and ev.get("source_broadcaster_user_id") != ev.get("broadcaster_user_id"):
-            return out                          # shared chat: someone else's chat
+        source = ev.get("source_broadcaster_user_id")
+        if source and source != ev.get("broadcaster_user_id"):
+            # shared chat: someone typing in the other channel. Only the roulette's !join
+            # listens to these (when it's set to); they're never a mod here.
+            if who["login"] and text:
+                out.append(("chat", {"user": who, "text": text, "mod": False, "user_id": ev.get("chatter_user_id") or "",
+                                     "color": ev.get("color") or "", "shared": ev.get("source_broadcaster_user_login") or "another channel"}))
+            return out
         if who["login"] and text:
             you = who["login"] == (ev.get("broadcaster_user_login") or "").lower()
             out.append(("chat", {"user": who, "text": text,
-                                 "mod": you or bool(badges & {"broadcaster", "moderator", "lead_moderator"})}))
+                                 "mod": you or bool(badges & {"broadcaster", "moderator", "lead_moderator"}),
+                                 "user_id": ev.get("chatter_user_id") or "", "color": ev.get("color") or ""}))
         if who["login"] and who["login"] != (ev.get("broadcaster_user_login") or "").lower():
             if badges & {"moderator", "lead_moderator"}:     # a lead mod has their own badge instead
                 out.append(("seen", {"user": who, "role": "mod"}))

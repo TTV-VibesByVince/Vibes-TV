@@ -4,6 +4,24 @@ What changed in each version of Vibe TV. The version is shown at the top of
 the settings page. MixItUp URLs that worked in an earlier version keep
 working in later ones.
 
+## 2.9 (2026-12-11)
+
+- **Roulette** (new Settings tab, off until you switch it on): a giveaway in
+  the middle of the stream overlay. A mod types `!roulette Steam key`, chat
+  types `!join`, and everyone's pictures spin past and land on a winner. See
+  [Roulette](docs/roulette.md).
+  - Twitch chat, the other channel of a shared chat, and TikTok LIVE chat can
+    join. Bots can't; followers-only is optional.
+  - Several winners (`!roulette 3 Steam keys`), `!roulette now`,
+    `!roulette +30`, `!reroll`, and `!claim` with a timer.
+  - A gold spin for a big crowd, ticks and a chime, and "And the winner is…"
+    said out loud.
+  - The winner on the TV, your lights in their colour, their picture on your
+    Govee curtain, and a MixItUp command with their name and the prize.
+  - `/roulette` on its own, for a separate source.
+- The overlay and TV pages ask for the newest font list, so Poppins always
+  loads after an update.
+
 ## 2.8 (2026-11-28)
 
 - **Wrapped: record your year** (new Settings tab, off until you switch it
