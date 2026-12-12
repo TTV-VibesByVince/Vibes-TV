@@ -43,7 +43,7 @@ import shutil
 import sqlite3
 import time
 from pathlib import Path
-from urllib.parse import unquote
+from urllib.parse import quote, unquote
 
 import aiohttp
 from aiohttp import web
@@ -54,13 +54,14 @@ from brb_banks import DEFAULT_POLLS, DEFAULT_TRIVIA, DEFAULT_TYPING
 import vibesmas
 import mixitup
 import wrapped
+import roulette as rl_game
 from tiktok import TikTokWatcher
 from session import SECTIONS as CREDIT_SECTIONS, Session
 from tiktok_stats import TikTokStats
 from twitch_live import TwitchLive
 from tts import VOICE_RE, Speaker
 
-VERSION = "2.8"
+VERSION = "2.9"
 
 BASE = Path(__file__).parent
 STATIC = BASE / "static"
@@ -227,6 +228,25 @@ SCHEMA = {
     "vibesmas_hype_overlay_video": (str, ""),     # a see-through video (keyed .webm) for the stream overlay ("" = none)
     "vibesmas_hype_volume": (float, 0.5),
     "wrapped_on":           (bool,  False),       # record the year for Wrapped (wrapped.py)
+    # Roulette: a giveaway chat joins (roulette.py), on the stream overlay
+    "roulette_on":          (bool,  False),       # listen for the commands
+    "roulette_start":       (str,   "!roulette"), # mods: !roulette [N] [prize], !roulette now, !roulette +30
+    "roulette_join":        (str,   "!join"),
+    "roulette_lobby":       (float, 60.0),        # seconds to join
+    "roulette_min":         (float, 1.0),         # fewer players than this: no spin
+    "roulette_claim":       (float, 60.0),        # seconds a winner has to type !claim (0 = no claiming)
+    "roulette_skip":        (float, 1.0),         # rounds a winner sits out after winning
+    "roulette_followers":   (bool,  False),       # Twitch: only followers can join
+    "roulette_follow_days": (float, 0.0),         # ... who've followed at least this many days
+    "roulette_shared":      (bool,  True),        # people in a shared chat's other channel can join
+    "roulette_voice":       (bool,  True),        # "Ten seconds left", "And the winner is…" (Vibe TV's voice)
+    "roulette_sound":       (bool,  True),        # ticks and a chime, on the overlay
+    "roulette_big":         (float, 25.0),        # this many players or more: the gold spin (0 = never)
+    "roulette_tv":          (bool,  True),        # the winner on the TV
+    "roulette_lights":      (bool,  True),        # the lights flash the winner's colour
+    "roulette_curtain_url": (str,   ""),          # Govee curtain picture, e.g. http://<pc>:8765/gif/avatar?url={avatar}&seconds=20
+    "roulette_command":     (str,   ""),          # a MixItUp command to run on each win
+    "roulette_scale":       (float, 1.0),
 }
 SECRET_KEYS = {"twitch_client_secret", "tiktok_sign_key"}
 TIKTOK_USER_RE = re.compile(r"^[A-Za-z0-9._]{2,24}$")
@@ -238,6 +258,8 @@ LIMITS = {"card_seconds": (2, 60), "raid_seconds": (4, 60),
           "overlay_scale": (0.5, 2), "overlay_opacity": (0.2, 1), "overlay_seconds": (2, 30), "overlay_darken": (0, 0.9),
           "tiktok_cmds_per": (1, 8), "tiktok_cmds_seconds": (1.5, 60), "tiktok_cmds_lightning_seconds": (2, 120), "tiktok_cmds_scale": (0.5, 3),
           "tiktok_cmds_opacity": (0, 1),
+          "roulette_lobby": (10, 600), "roulette_min": (1, 100), "roulette_claim": (0, 600), "roulette_skip": (0, 10),
+          "roulette_follow_days": (0, 365), "roulette_big": (0, 1000), "roulette_scale": (0.4, 2.5),
           "tiktok_min_coins": (0, 1000000), "tiktok_command_gift_coins": (0, 1000000),
           "tts_rate": (-50, 100), "tts_volume": (0, 1), "tts_max_chars": (20, 300), "tts_cooldown": (0, 600),
           "tiktok_widget_count": (1, 10), "tiktok_widget_scale": (0.5, 2), "tiktok_widget_opacity": (0.2, 1),
@@ -338,7 +360,7 @@ def from_twitch(kind):
     """Does this alert play straight from Twitch?"""
     return S["alert_sources"].get(SOURCE_KEY.get(kind, kind)) == "twitch"
 SCREENS = ("tv", "overlay")
-WIDGET_SCREENS = ("tiktok", "credits", "brb")      # pages that listen but have no alert queue
+WIDGET_SCREENS = ("tiktok", "credits", "brb", "roulette")      # pages that listen but have no alert queue
 # Where each kind of alert plays. Subs and resubs share "sub".
 ROUTE_EVENTS = ["shoutout", "raid", "follow", "sub", "bits", "gift", "streak", "modiversary",
                 "gigantify", "message", "welcome", "hype", "tiktok_gift", "tts"]
@@ -593,6 +615,15 @@ class Settings:
                 continue
             if (key == "tiktok_cmds_name" and len(val) > 40) or (key == "tiktok_cmds_lines" and len(val) > 1000):
                 errors.append(f"{key}: too long")
+                continue
+            if key in ("roulette_start", "roulette_join") and not re.fullmatch(r"![a-z0-9_]{1,30}", val.lower()):
+                errors.append(f"{key}: a word starting with !, like !join")
+                continue
+            if key == "roulette_command" and val and not mixitup.ID_RE.match(val):
+                errors.append("roulette_command: pick a MixItUp command")
+                continue
+            if key == "roulette_curtain_url" and val and not (re.match(r"https?://[^\s]+$", val) and "{avatar}" in val):
+                errors.append("roulette_curtain_url: an address with {avatar} in it")
                 continue
             if key == "mixitup_url" and val and not mixitup.URL_RE.match(val.strip()):
                 errors.append("mixitup_url: an address like http://192.168.1.20:8912")
@@ -1497,7 +1528,9 @@ async def twitch_event(kind, d):
                                       "streak", "modiversary", "gigantify", "hype"):
         await twitch_alert(kind, d)
     if kind == "chat":
-        await brb_chat(d)
+        await roulette_chat("twitch", d)
+        if not d.get("shared"):
+            await brb_chat(d)
         return
     if kind == "online":
         if S["credits_auto_reset"]:
@@ -1609,10 +1642,214 @@ def hook_up():
 hook_up()
 mixit = mixitup.MixItUp(S, lambda: tv.session)
 tiktok = TikTokWatcher(S, lambda ev: tv.dispatch(ev, limit=True),
-                       chat=lambda who, text: speaker.say(text, who["display"], source="tiktok"),
+                       chat=lambda who, text: tiktok_chat(who, text),
                        stats=tiktok_stats, command=lambda *a, **k: mixit.trigger(*a, **k),
                        record=lambda *a, **k: rec.record("tiktok", *a, **k))
 mixit.on_run = lambda kind: rec.record("command_ran", kind)
+
+
+# ── Roulette ─────────────────────────────────────────────────────────────
+
+ROULETTE_LOG = CONFIG / "roulette_winners.json"
+FOLLOWS = {}                # Twitch user id -> (checked at, followed at or None)
+
+
+def load_winners():
+    try:
+        got = json.loads(ROULETTE_LOG.read_text("utf-8"))
+        return got if isinstance(got, list) else []
+    except (OSError, ValueError):
+        return []
+
+
+ROULETTE_WINNERS = load_winners()
+
+
+def save_winners():
+    try:
+        tmp = ROULETTE_LOG.with_suffix(".tmp")
+        tmp.write_text(json.dumps(ROULETTE_WINNERS[:50]), "utf-8")
+        os.replace(tmp, ROULETTE_LOG)
+    except OSError as e:
+        log.warning("couldn't save the roulette winners: %s", e)
+
+
+def roulette_message():
+    return {"type": "roulette", **game.snapshot(), "sound": S["roulette_sound"], "scale": S["roulette_scale"]}
+
+
+def roulette_event(kind, data):
+    if kind == "changed":
+        if PUSHING.get("roulette"):
+            return
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            return
+        PUSHING["roulette"] = True
+
+        async def push():
+            await asyncio.sleep(0.05)       # many joins at once go out as one update
+            PUSHING["roulette"] = False
+            msg = roulette_message()
+            for screen in ("overlay", "roulette"):
+                await tv.broadcast(msg, screen)
+        loop.create_task(push())
+    elif kind == "announce" and S["roulette_voice"]:
+        speaker.announce(data)
+    elif kind == "win":
+        asyncio.get_running_loop().create_task(roulette_won(data))
+    elif kind == "unclaimed" and S["roulette_voice"]:
+        speaker.announce(f"{data['person']['name']} didn't claim it. Spinning again!")
+
+
+game = rl_game.Roulette(S, lambda kind, data: roulette_event(kind, data))
+
+
+async def roulette_won(data):
+    """What a win sets off: their colour, the voice, the lights, the curtain, the TV, MixItUp."""
+    p, nth, of, test = data["person"], data["nth"], data["of"], data["test"]
+    if p.get("avatar"):
+        hexed = await tv.avatar_color(p["avatar"])
+        if hexed:
+            p["color"] = "#" + hexed.lstrip("#")
+            roulette_event("changed", None)
+    if S["roulette_voice"]:
+        speaker.announce(f"And the winner is… {p['name']}!" if nth == 1 else f"Winner number {nth}… {p['name']}!")
+    if S["roulette_tv"]:
+        payload = {"type": "roulette_win", "winner": game.view(p), "prize": data["prize"], "nth": nth, "of": of, "color": None}
+        prep = asyncio.get_running_loop().create_future()
+        prep.set_result({"payload": payload, "secs": 8.0, "color": None, "tier": 1, "raid": False, "clip_task": None, "clip_for": []})
+        tv.screens["tv"].queue.put_nowait(({"type": "roulette_win"}, prep))
+    if test:
+        return
+    ROULETTE_WINNERS.insert(0, {"name": p["name"], "login": p.get("login") or "", "platform": p["platform"], "from": p.get("from") or "",
+                                "avatar": p.get("avatar") or "", "prize": data["prize"], "at": int(time.time())})
+    save_winners()
+    cmd = S["roulette_command"]
+    if cmd and mixit.base():
+        mixit.start(cmd, "roulette", {"roulettewinner": p["name"], "roulettewinnerlogin": p.get("login") or p["name"],
+                                      "rouletteprize": data["prize"], "rouletteplatform": p["platform"],
+                                      "roulettenumber": str(nth), "roulettewinners": str(of)}, p.get("login") or p["name"])
+    jobs = []
+    if S["roulette_lights"] and S["govee_color_url"]:
+        jobs.append(roulette_lights(p["color"]))
+    if S["roulette_curtain_url"] and p.get("avatar", "").startswith("http"):
+        jobs.append(tv.call_url(S["roulette_curtain_url"].replace("{avatar}", quote(p["avatar"], safe=""))))
+    await asyncio.gather(*jobs, return_exceptions=True)
+
+
+async def roulette_lights(color):
+    await tv.govee(color.lstrip("#"))
+    await asyncio.sleep(8)
+    await tv.govee(None)
+
+
+async def follows_enough(user_id):
+    """Twitch: does this person follow, for long enough? Unknown (no login, Twitch down) lets them in."""
+    if not (twitch_live.auth and user_id):
+        return True
+    at, since = FOLLOWS.get(user_id, (0, None))
+    if time.time() - at > 600:
+        try:
+            got = await twitch_live.get("channels/followers", {"broadcaster_id": twitch_live.auth["user_id"], "user_id": user_id})
+            rows = got.get("data") or []
+            since = wrapped.stamp(rows[0].get("followed_at")) if rows else None
+            FOLLOWS[user_id] = (time.time(), since)
+        except Exception as e:
+            log.warning("roulette: couldn't check a follow (%s), letting them in", e)
+            return True
+    if not since:
+        return False
+    return time.time() - since >= float(S["roulette_follow_days"]) * 86400
+
+
+async def roulette_chat(platform, d):
+    """A chat message that might be for the roulette. d: {user, text, mod, user_id, color, shared}."""
+    if not S["roulette_on"]:
+        return
+    text = (d.get("text") or "").strip()
+    if not text.startswith("!"):
+        return
+    word, _, rest = text.partition(" ")
+    word, start = word.lower(), S["roulette_start"].lower()
+    shared = d.get("shared") or ""
+    if shared and not S["roulette_shared"]:
+        return
+    mod = bool(d.get("mod")) and not shared and platform == "twitch"
+    who = d["user"]
+    login = (who.get("login") or who.get("user") or "").lower()
+    key = ("tw:" + (d.get("user_id") or login)) if platform == "twitch" else "tt:" + login
+    if word in (start, start + "test", "!roulettereset", "!reroll"):
+        if not mod:
+            return
+        r = rest.strip().lower()
+        if word == "!roulettereset":
+            game.reset()
+        elif word == "!reroll":
+            game.reroll()
+        elif word == start + "test":
+            roulette_test(rest)
+        elif r == "now":
+            game.spin_now()
+        elif re.fullmatch(r"\+\d{1,3}", r):
+            game.add_time(int(r[1:]))
+        else:
+            game.start(rest)
+        return
+    if word == "!claim":
+        if game.claim(key):
+            speaker.announce(f"{who.get('name') or who.get('display') or login} claimed it!") if S["roulette_voice"] else None
+        return
+    if word != S["roulette_join"].lower() or game.phase != "lobby" or key in game.players or not login:
+        return
+    if login in credits_ignored(S["credits_ignore"]):
+        return                                  # a bot
+    if platform == "twitch" and S["roulette_followers"] and not await follows_enough(d.get("user_id")):
+        return
+    name = who.get("name") or who.get("display") or login
+    person = {"key": key, "name": name, "login": login, "avatar": who.get("avatar") or "", "platform": platform,
+              "from": shared, "color": d.get("color") or ""}
+    if game.join(person) is None and platform == "twitch" and not person["avatar"]:
+        profile = await profile_for(who)
+        if profile.get("avatar"):
+            person["avatar"] = profile["avatar"]
+            if key in game.players:
+                game.players[key]["avatar"] = profile["avatar"]
+                roulette_event("changed", None)
+
+
+def tiktok_chat(who, text):
+    """TikTok LIVE chat: the roulette, then text to speech."""
+    if S["roulette_on"] and text.strip().startswith("!"):
+        try:
+            asyncio.get_running_loop().create_task(roulette_chat("tiktok", {"user": who, "text": text, "mod": False}))
+        except RuntimeError:
+            pass
+    return speaker.say(text, who["display"], source="tiktok")
+
+
+TEST_NAMES = ["PixelPanda", "DanceQueen", "NightOwlTV", "LuckyLuna", "SunnyVibes", "TacoTues", "MoonWalker", "CoolCat", "StarDust",
+              "GamerGrl22", "Rainbowz", "LoFiLarry", "SirSnacks", "Bloop", "Kittenzz", "MangoMood", "VelvetVox", "Zuzu", "JellyJam", "CrispyKale",
+              "Waffles", "Glimmer", "OrbitOtter", "Tofu", "Breezy", "FizzPop", "Jumbo", "Lilac", "Marbles", "Nimbus"]
+
+
+def roulette_test(rest="", players=20):
+    """A round with made-up players: everything plays, but no MixItUp, no winners list, no curtain."""
+    game.start(rest or "Test prize", test=True)
+    for i in range(players):
+        n = TEST_NAMES[i % len(TEST_NAMES)] + (str(i // len(TEST_NAMES) + 1) if i >= len(TEST_NAMES) else "")
+        game.join({"key": f"test:{n}", "name": n, "login": n.lower(), "avatar": "", "platform": "tiktok" if i % 3 == 1 else "twitch", "from": ""})
+    return True
+
+
+async def roulette_ticker():
+    while True:
+        await asyncio.sleep(0.25)
+        try:
+            game.tick()
+        except Exception as e:
+            log.warning("roulette: %s", e)
 
 
 # ── Wrapped: recording the year ──────────────────────────────────────────
@@ -1801,6 +2038,41 @@ async def brb_stop(request):
     return web.json_response({"ok": True})
 
 
+async def roulette_page(request):
+    """/roulette: the roulette on its own, for a separate source (a vertical TikTok scene)."""
+    return web.FileResponse(STATIC / "roulette.html", headers={"Cache-Control": "no-cache"})
+
+
+async def api_roulette(request):
+    """The settings page's buttons: start, test, now, more, reroll, cancel."""
+    action = request.match_info["action"]
+    body = await request.json() if request.can_read_body else {}
+    if action == "start":
+        n = max(1, min(rl_game.MAX_WINNERS, int(body.get("winners") or 1)))
+        ok = game.start(" ".join(str(body.get("prize") or "").split())[:80])
+        game.needed = n                     # from the settings page the number is its own box
+        roulette_event("changed", None)
+    elif action == "test":
+        n = max(1, min(rl_game.MAX_WINNERS, int(body.get("winners") or 1)))
+        ok = roulette_test(f"{n} test prizes" if n > 1 else "", players=max(2, min(60, int(body.get("players") or 20))))
+    elif action == "now":
+        ok = game.spin_now()
+    elif action == "more":
+        ok = game.add_time(30)
+    elif action == "reroll":
+        ok = game.reroll()
+    elif action == "cancel":
+        game.reset()
+        ok = True
+    else:
+        raise web.HTTPNotFound(text="start, test, now, more, reroll or cancel")
+    return web.json_response({"ok": bool(ok), "phase": game.phase})
+
+
+async def api_roulette_state(request):
+    return web.json_response({"phase": game.phase, "count": len(game.players), "test": game.test, "winners": ROULETTE_WINNERS[:15]})
+
+
 async def overlay_page(request):
     """The transparent stream overlay, for an OBS Browser Source."""
     return web.FileResponse(STATIC / "overlay.html", headers={"Cache-Control": "no-cache"})
@@ -1826,6 +2098,8 @@ async def ws_handler(request):
         await ws.send_str(json.dumps({"type": "credits_data", "data": session.snapshot()}))
     elif screen == "brb":
         await ws.send_str(json.dumps({"type": "brb", "data": brb_snapshot()}))
+    if screen in ("overlay", "roulette"):
+        await ws.send_str(json.dumps(roulette_message()))
     if screen == "tv" and BRB_SHOWN["tv"]:
         await ws.send_str(json.dumps({"type": "brb_show", "on": True}))
     if tv.hype and screen in destinations("hype"):     # a screen that (re)connects mid hype train
@@ -2181,7 +2455,8 @@ async def api_state(request):
                    "overlays_connected": tv.count("overlay"), "queued_overlay": tv.screens["overlay"].queue.qsize(),
                    "showing_overlay": tv.screens["overlay"].current["type"] if tv.screens["overlay"].current else "nothing",
                    "twitch_api": tv.twitch.enabled, "last_lights": tv.last_govee, "vibesmas": {"on": vibesmas_on()},
-                   "tiktok": tiktok.status(), "mixitup": mixit.status(), "wrapped": wrapped_mark(), "tts": speaker.status(), "twitch_live": twitch_live.status(),
+                   "tiktok": tiktok.status(), "mixitup": mixit.status(), "wrapped": wrapped_mark(),
+                   "roulette": {"phase": game.phase, "count": len(game.players), "test": game.test}, "tts": speaker.status(), "twitch_live": twitch_live.status(),
                    "widgets_connected": tv.count("tiktok"), "credits_connected": tv.count("credits"),
                    "tiktok_stats": tiktok_stats.snapshot(3), "credits_stats": session.snapshot()["stats"],
                    "brb": {"phase": brb.phase, "pages": tv.count("brb"), "name": brb_name(),
@@ -2530,6 +2805,7 @@ async def on_startup(app):
     twitch_live.reconfigure()
     wrapped_sync()
     app["wrapped"] = asyncio.create_task(wrapped_ticker())
+    app["roulette"] = asyncio.create_task(roulette_ticker())
     log.info("Vibe TV v%s on :%d (twitch api: %s, logo: %s, admin password: %s)",
              VERSION, PORT, tv.twitch.enabled, logo_url() or "none", "on" if ADMIN_PASSWORD else "off")
 
@@ -2542,6 +2818,7 @@ async def on_cleanup(app):
     app["brb"].cancel()
     app["brb_physics"].cancel()
     app["wrapped"].cancel()
+    app["roulette"].cancel()
     await tiktok.stop()
     await twitch_live.stop()
     rec.close()
@@ -2568,6 +2845,9 @@ def make_app():
     app.router.add_route("*", "/credits/play", credits_play)
     app.router.add_route("*", "/tiktok/reset", tiktok_reset)
     app.router.add_get("/tiktok/{kind}", tiktok_widget)
+    app.router.add_get("/roulette", roulette_page)
+    app.router.add_get("/api/roulette", api_roulette_state)
+    app.router.add_post("/api/roulette/{action}", api_roulette)
     app.router.add_get("/ws", ws_handler)
     app.router.add_route("*", "/shoutout/{user}", shoutout)
     app.router.add_route("*", "/raid/{user}", raid)

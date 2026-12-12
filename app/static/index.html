@@ -7,7 +7,7 @@
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="icon" href="/static/icon/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/static/icon/apple-touch-icon.png">
-<link href="/static/fonts/fonts.css" rel="stylesheet">
+<link href="/static/fonts/fonts.css?v=2.9" rel="stylesheet">
 <link href="/static/shared.css" rel="stylesheet">
 <style>
   :root { --accent: #9146ff; --fit: cover; }
@@ -506,6 +506,7 @@
 
 <script src="/static/shared.js"></script>
 <script src="/static/vibesmas.js"></script>
+<script src="/static/roulette.js"></script>
 <script>
 const logo = $("logo"), logoImg = $("logoimg"), clip = $("clip"), shade = $("shade");
 const EMBED = Q.get("embed") === "overlay";      // inside the stream overlay, for full-screen alerts
@@ -560,6 +561,7 @@ function dim(on, deep) {
 }
 
 function hideAll() {
+  Roulette.tvHide();
   Vibesmas.stop();
   hideHypeVideo();
   ["card", "msg", "cliptag"].forEach(id => $(id).classList.remove("show"));
@@ -1241,6 +1243,7 @@ function onServer(ev) {
   else if (ev.type === "reload") location.reload();
   else if (ev.type === "brb_show") showBrb(ev.on);
   else if (ev.type === "hype_video") playHypeVideo(ev);
+  else if (ev.type === "roulette_win") { clearTimers(); stopFx(); hideAll(); Roulette.tv(document.body, ev); }
 }
 
 function showBrb(on) {

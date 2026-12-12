@@ -6,7 +6,7 @@
 <title>Vibe TV Overlay</title>
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="icon" href="/static/icon/icon.svg" type="image/svg+xml">
-<link href="/static/fonts/fonts.css" rel="stylesheet">
+<link href="/static/fonts/fonts.css?v=2.9" rel="stylesheet">
 <link href="/static/shared.css" rel="stylesheet">
 <style>
   /* The stream overlay: an OBS Browser Source (1920x1080). Fully transparent
@@ -172,6 +172,7 @@
 
 <script src="/static/shared.js"></script>
 <script src="/static/vibesmas.js"></script>
+<script src="/static/roulette.js"></script>
 <script>
 const stage = $("stage");
 let card = null, clipBox = null, outTimer = null;
@@ -483,6 +484,7 @@ addEventListener("message", e => {
 });
 function endBig() { if (bigOn) { toBig({ type: "logo" }); bigOn = false; } }
 
+Roulette.mount(document.body, { muted: PREVIEW, lite: LITE });
 openSocket("overlay", ev => {
   if (ev.type === "hello" || ev.type === "logo_src") {
     applyConfig(ev);
@@ -508,6 +510,7 @@ openSocket("overlay", ev => {
     Vibesmas.hype(document.body, ev, { clear: true, muted: PREVIEW, lite: LITE, onDone: () => document.body.classList.remove("vxhype") });
   }
   else if (ev.type === "hype") showHype(ev);
+  else if (ev.type === "roulette") Roulette.update(ev);       // the giveaway, in the middle (roulette.js)
   else if (ev.type === "tts") showTts(ev);
   else if (ev.type === "tts_end") hideTts();
   else if (ev.type === "reload") location.reload();

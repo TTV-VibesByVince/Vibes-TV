@@ -43,6 +43,7 @@ to vote for one or suggest your own.
 - **TikTok chat commands** (2.6): `!blue` in TikTok chat runs a MixItUp command.
 - **Commands overlay** (2.7): your chat commands on stream, taking turns.
 - **Wrapped recorder** (2.8): counts the year as it happens.
+- **Roulette** (2.9): a giveaway on the stream overlay, with Twitch, shared chat and TikTok joins.
 - **Transparent overlay mode** (1.5): the same alerts as an OBS Browser
   Source at `/overlay`, with its own queue and a TV / overlay / both choice
   per alert type. See [Stream overlay](docs/overlay.md).
