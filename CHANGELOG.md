@@ -4,6 +4,14 @@ What changed in each version of Vibe TV. The version is shown at the top of
 the settings page. MixItUp URLs that worked in an earlier version keep
 working in later ones.
 
+## 2.9.1 (2026-12-11)
+
+- Wrapped: a TikTok stream with no chat no longer sets off a red "No chat
+  messages in the last stream". TikTok chat is a handful of messages a stream,
+  so it's only flagged after a run of silent streams that luck can't explain,
+  and the notice now says "TikTok". Twitch chat is checked as before.
+- The missing-follow notice mentions restarts, updates included.
+
 ## 2.9 (2026-12-11)
 
 - **Roulette** (new Settings tab, off until you switch it on): a giveaway in
