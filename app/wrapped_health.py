@@ -47,6 +47,7 @@ NAMES = {"messages": "chat messages", "emotes": "emotes", "commands": "chat comm
          "prime_subs": "Prime subs", "resubs": "resubs", "gifts": "gifted subs", "bits": "bits", "redemptions": "channel point rewards", "raids": "raids", "sub_starts": "subscriptions starting",
          "watch_streak": "watch streaks", "peak_viewers": "viewer counts", "likes": "TikTok likes", "coins": "TikTok gifts", "shares": "TikTok shares"}
 EVERY_STREAM = {"messages", "watch_seconds", "peak_viewers"}      # these never just have a slow day
+SPARSE = {("messages", "tiktok")}       # ... except TikTok chat: a handful of messages a stream, so a silent one can be luck
 BY_CHANCE = .00005         # a dry spell less likely than this isn't luck
 LONG_ENOUGH = 20 * 60       # shorter streams say nothing about what's missing
 KEEP_DAYS = 14              # how long something odd stays on the list after it last happened
@@ -106,7 +107,7 @@ def quiet(db):
                 continue
             before = streams[dry:]
             usual = len(seen & set(before)) / (len(before) + 1)                    # how often it comes in, on the careful side
-            if metric in EVERY_STREAM:
+            if metric in EVERY_STREAM and (metric, platform) not in SPARSE:
                 alarm = len(before) >= 3 and usual >= .7
             else:                         # how likely is a dry spell this long if nothing is wrong?
                 alarm = dry >= 3 and len(before) >= 8 and (1 - usual) ** dry < BY_CHANCE
@@ -119,8 +120,9 @@ def quiet(db):
     return out
 
 
-def when(n):
-    return "the last stream" if n <= 1 else f"the last {n} streams"
+def when(n, platform="twitch"):
+    tt = "TikTok " if platform == "tiktok" else ""
+    return f"the last {tt}stream" if n <= 1 else f"the last {n} {tt}streams"
 
 
 def problems(rec, ctx, now, free=None):
@@ -163,11 +165,12 @@ def problems(rec, ctx, now, free=None):
         elif key.startswith("sub:"):
             add("warn", f"{n} subscriber{'' if n == 1 else 's'} on Twitch's list never reached Vibe TV as a sub", "Expected if Vibe TV was off at the time, or if someone came back without announcing it.", key)
         elif key.startswith("follow:"):
-            add("bad", f"{n} follow{'' if n == 1 else 's'} on Twitch's list never reached Vibe TV", "Expected if Vibe TV was off at the time. If it wasn't, report it.", key)
+            add("bad", f"{n} follow{'' if n == 1 else 's'} on Twitch's list never reached Vibe TV", "Expected if Vibe TV was off or restarting at the time, an update included. If it wasn't, report it.", key)
         else:
             add("bad", f"{key} arrived without {note} ({n} time{'' if n == 1 else 's'})", "Twitch or TikTok may have changed something. Update Vibe TV, and report it if it keeps happening.", key)
     for metric, platform, n in rec.silent:
-        add("bad" if metric in EVERY_STREAM else "warn", f"No {NAMES[metric]} in {when(n)}",
+        name = NAMES[metric] if platform != "tiktok" or "TikTok" in NAMES[metric] else "TikTok " + NAMES[metric]
+        add("bad" if metric in EVERY_STREAM and (metric, platform) not in SPARSE else "warn", f"No {name} in {when(n, platform)}",
             "That's unusual for your channel. If you know there were some, report it." if metric != "watch_seconds" else "Disconnect and connect Twitch again on the Setup tab.")
     for what, why in rec.trouble.items():
         if what not in ("save", "record"):
