@@ -98,6 +98,7 @@ async def test_mods_and_vips_always_go_in(client, srv):
     await srv.twitch_live.handle("channel.chat.message", chat("modone", "moderator"))
     await srv.twitch_live.handle("channel.chat.message", chat("modone", "moderator"))
     await srv.twitch_live.handle("channel.chat.message", chat("buddy", "vip"))
+    await asyncio.gather(*srv.TASKS)                                   # their Twitch lookups run in the background
     people = srv.session.data["people"]
     assert [p["login"] for p in people["mods"]] == ["modone"] and people["vips"][0]["name"] == "Buddy"
 

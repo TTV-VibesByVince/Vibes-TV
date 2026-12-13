@@ -4,6 +4,16 @@ What changed in each version of Vibe TV. The version is shown at the top of
 the settings page. MixItUp URLs that worked in an earlier version keep
 working in later ones.
 
+## 2.9.2 (2026-12-13)
+
+- Roulette: `!join` counts the moment it arrives. Before, each new chatter's
+  picture was looked up at Twitch before the next chat message was read, so
+  when Twitch was slow a burst of joins could reach Vibe TV after the timer
+  ran out and be ignored. Pictures now arrive a moment after the join.
+- Roulette: the log says when a lobby opens, and why a `!join` was turned
+  away (no lobby open, already in, a bot, not following, won recently).
+- Twitch: the log says when chat and events arrive more than 5 seconds late.
+
 ## 2.9.1 (2026-12-11)
 
 - Wrapped: a TikTok stream with no chat no longer sets off a red "No chat
