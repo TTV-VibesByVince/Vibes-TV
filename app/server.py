@@ -154,6 +154,7 @@ SCHEMA = {
     "govee_tier2_url":      (str,   os.getenv("GOVEE_TIER2_URL", "")),  # blank = card colour URL
     "govee_tier3_url":      (str,   os.getenv("GOVEE_TIER3_URL", "")),
     "govee_reset_url":      (str,   os.getenv("GOVEE_RESET_URL", "")),
+    "lights_overlay":       (bool,  True),        # alerts that only play on the stream overlay set the lights too
     # Stream overlay (/overlay): where each alert plays, and how the overlay looks
     "routes":               (dict,  {}),          # event -> "tv" | "overlay" | "both", see ROUTE_DEFAULTS
     "overlay_position":     (str,   "bottom-left"),
@@ -996,6 +997,7 @@ class TV:
         self.session = None
         self.twitch = None
         self.last_govee = ""
+        self.lights_failed = None       # the last light call's problem, if it had one (Home: Needs a look)
         self.gifts = {}            # gifter login -> batch being collected
         self.hype = None           # running hype train, or None
         self.requests = collections.deque(maxlen=REQUEST_LOG_SIZE)   # what MixItUp sent
@@ -1072,14 +1074,20 @@ class TV:
         if not template:
             return "not set"
         url = template.replace("{hex}", hex_color or "")
+        ok = False
         try:
             async with self.session.get(url, timeout=aiohttp.ClientTimeout(total=3)) as r:
                 body = (await r.text())[:120]
                 result = f"{r.status} {body}".strip()
+                ok = r.status < 400
         except Exception as e:
             result = f"failed: {e.__class__.__name__} {e}".strip()
-            log.warning("light call %s failed: %s", url, e)
-        self.last_govee = result
+        if ok:
+            log.info("lights: %s -> %s", url, result[:60])
+        else:
+            log.warning("lights: %s didn't work: %s", url, result)
+        self.last_govee = f"{time.strftime('%H:%M:%S')} · {url} · {result}"
+        self.lights_failed = None if ok else result
         return result
 
     async def govee(self, hex_color, raid=False, tier=1):
@@ -1321,7 +1329,8 @@ class TV:
         profile = await self.build_profile(ev)
         color = event_color(kind, await self.avatar_color(profile["avatar"]))
         payload = {"type": kind, "user": profile, "color": color}
-        out = {"payload": payload, "color": color, "tier": 1, "raid": kind == "raid", "clip_task": None, "clip_for": []}
+        out = {"payload": payload, "color": color, "tier": 1, "raid": kind == "raid", "clip_task": None, "clip_for": [],
+               "lights_on": "tv" if "tv" in dests else dests[0] if S["lights_overlay"] else None}     # once, wherever it plays
         ctx = {"name": profile["display_name"], "tier": ev.get("tier"),
                "months": ev.get("months"), "amount": ev.get("amount")}
         if kind in ("shoutout", "raid"):
@@ -1407,6 +1416,7 @@ class TV:
         data = await asyncio.shield(prep)
         payload = dict(data["payload"])
         on_tv = screen.name == "tv"
+        lights = screen.name == data.get("lights_on", "tv")      # an overlay-only alert still sets the lights
         try:
             own = payload["type"] == "hype_video"  # it brings its own length and look
             size = None if on_tv or own else overlay_size(payload["type"])
@@ -1431,8 +1441,8 @@ class TV:
                 payload["clip_pending"] = bool(clip_task)
             screen.current = payload
             await self.broadcast(payload, screen.name)
-            if on_tv and data["color"]:
-                asyncio.create_task(self.govee(data["color"], raid=data["raid"], tier=data["tier"]))
+            if lights and data["color"]:
+                later(self.govee(data["color"], raid=data["raid"], tier=data["tier"]))
             preload = None
             if clip_task:
                 # As soon as the clip is on disk, let the screen start buffering
@@ -1463,7 +1473,7 @@ class TV:
         finally:
             screen.current = None
             await self.broadcast({"type": "logo"}, screen.name)
-            if on_tv:
+            if lights:
                 await self.govee(None)
 
 tv = TV()
@@ -2781,7 +2791,7 @@ async def api_state(request):
                    "showing": tv.current["type"] if tv.current else "logo",
                    "overlays_connected": tv.count("overlay"), "queued_overlay": tv.screens["overlay"].queue.qsize(),
                    "showing_overlay": tv.screens["overlay"].current["type"] if tv.screens["overlay"].current else "nothing",
-                   "twitch_api": tv.twitch.enabled, "last_lights": tv.last_govee, "vibesmas": {"on": vibesmas_on()},
+                   "twitch_api": tv.twitch.enabled, "last_lights": tv.last_govee, "lights_failed": tv.lights_failed, "vibesmas": {"on": vibesmas_on()},
                    "tiktok": tiktok.status(), "mixitup": mixit.status(), "wrapped": wrapped_mark(),
                    "roulette": {"phase": game.phase, "count": len(game.players), "test": game.test}, "tts": speaker.status(), "twitch_live": twitch_live.status(),
                    "widgets_connected": tv.count("tiktok"), "credits_connected": tv.count("credits"),

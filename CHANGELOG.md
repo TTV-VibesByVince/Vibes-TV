@@ -6,6 +6,12 @@ working in later ones.
 
 ## 3.0 (in progress)
 
+- **The lights follow shoutouts and raids on the stream overlay.** Before,
+  only alerts that played on the TV page changed the lights, so an alert set
+  to the overlay alone never did. Now it does, in the colour of the person's
+  picture (a switch on the Lights page turns it off). A light call that
+  fails shows on Home under Needs a look, and the Lights page says when,
+  where and what came back.
 - **A new look for Settings.** A menu down the side groups every page (On
   stream, Games & giveaways, Connections, After the show), with dots for what
   needs a look. **Home** shows what's connected, quick actions (start a

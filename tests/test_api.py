@@ -161,6 +161,11 @@ async def test_lights_follow_the_card(srv, client, tv, aiohttp_server):
     await tv.next("logo")
     await asyncio.sleep(0.2)
     assert calls == ["/color/123456", "/default"]
+    state = (await (await client.get("/api/state")).json())["status"]
+    assert state["lights_failed"] is None and "/default · 200 ok" in state["last_lights"]
+    srv.S.update({"govee_reset_url": "http://127.0.0.1:9/nope"})            # nothing answers there
+    await srv.tv.govee(None)
+    assert (await (await client.get("/api/state")).json())["status"]["lights_failed"].startswith("failed")
 
 
 async def test_home_lists_recent_activity(client, srv):

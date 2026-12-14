@@ -110,7 +110,7 @@ async def test_logo_clears_both_or_one(client, srv, tv, overlay):
     assert (await (await client.get("/status")).json())["queued"] == 0
 
 
-async def test_lights_only_follow_the_tv(srv, client, tv, overlay, aiohttp_server):
+async def test_overlay_only_alerts_set_the_lights_once(srv, client, tv, overlay, aiohttp_server):
     calls = []
 
     async def record(request):
@@ -127,7 +127,20 @@ async def test_lights_only_follow_the_tv(srv, client, tv, overlay, aiohttp_serve
     await overlay.next("follow")
     await overlay.next("logo", timeout=3)
     await asyncio.sleep(0.3)
-    assert calls == []                                           # an overlay-only alert leaves the room alone
+    assert calls == ["/color/123456", "/default"]                # a shoutout or raid on the overlay alone still lights the room
+    calls.clear()
+    srv.S.update({"routes": {"follow": "both"}})                 # on both: the TV has the lights, once
+    await client.get("/follow/Both")
+    await tv.next("logo", timeout=4)
+    await asyncio.sleep(0.3)
+    assert calls == ["/color/123456", "/default"]
+    calls.clear()
+    srv.S.update({"routes": {"follow": "overlay"}, "lights_overlay": False})     # switched off: the room is left alone
+    await client.get("/follow/Calm")
+    await overlay.next("follow")
+    await overlay.next("logo", timeout=3)
+    await asyncio.sleep(0.3)
+    assert calls == []
 
 
 async def test_welcome_and_hype_follow_their_routes(client, srv, tv, overlay):

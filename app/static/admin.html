@@ -834,6 +834,7 @@
       <label class="f"><span>Tier 2 sub URL <span class="hint">(optional, blank = card colour URL)</span></span><div class="row"><input type="url" class="mono" data-k="govee_tier2_url" placeholder="http://<pc-ip>:8765/breathe/{hex}/10"><button onclick="testLights('tier2')">Test</button></div></label>
       <label class="f"><span>Tier 3 sub URL <span class="hint">(optional, blank = card colour URL)</span></span><div class="row"><input type="url" class="mono" data-k="govee_tier3_url" placeholder="http://<pc-ip>:8765/sparkle/gold/12"><button onclick="testLights('tier3')">Test</button></div></label>
       <label class="f"><span>Back-to-normal URL</span><div class="row"><input type="url" class="mono" data-k="govee_reset_url" placeholder="http://<pc-ip>:8765/default"><button onclick="testLights('reset')">Test</button></div></label>
+      <label class="switch" style="grid-column:1/-1"><span>Lights for alerts that only play on the stream overlay<br><span class="hint">Off: only alerts that play on the TV page change the lights (see Stream overlay &gt; Where each alert plays).</span></span><input type="checkbox" data-k="lights_overlay"></label>
       <div class="f"><span style="display:block;font-size:13px;font-weight:600;margin-bottom:6px">Last light call</span><div class="result mono" id="lightRes" style="margin:0">—</div></div>
     </div>
   </section>
@@ -1822,6 +1823,7 @@ function lookItems() {
   if (tt.state === "error") out.push({ bad: true, title: "TikTok LIVE has a problem", detail: tt.detail || "", page: "tiktok" });
   const ts = st.tts || {};
   if (ts.error) out.push({ title: "Text to speech had a problem", detail: ts.error, page: "tts" });
+  if (st.lights_failed) out.push({ title: "The lights didn't answer", detail: "Last call: " + st.lights_failed + ". Check the Lights page's addresses, and that the PC lets the NAS in.", page: "lights" });
   const mx = (st.mixitup || {}).last;
   if (mx && !mx.ok) out.push({ title: "A MixItUp command didn't run", detail: mx.detail || "", page: "mixitup" });
   return out;
