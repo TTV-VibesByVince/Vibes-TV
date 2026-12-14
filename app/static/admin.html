@@ -16,17 +16,98 @@
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body { background: var(--bg); color: var(--text); font: 15px/1.45 "Outfit", system-ui, sans-serif; min-height: 100vh; }
   a { color: var(--accent2); }
-  header { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 14px 24px;
-    background: rgba(13,11,20,.88); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
-  .logo { width: 34px; height: 34px; margin-right: -6px; flex: none; }
+  /* the shell: a sidebar of pages, a top bar with search, the page */
+  body { display: flex; align-items: flex-start; }
+  .side { position: sticky; top: 0; flex: none; width: 256px; height: 100vh; overflow-y: auto; padding: 20px 14px; display: flex; flex-direction: column; gap: 18px;
+    background: #110e19; border-right: 1px solid var(--line); z-index: 20; }
+  .sbrand { display: flex; align-items: center; gap: 10px; padding: 0 8px; }
+  .sbrand .brand { font-size: 21px; }
+  .sclose { display: none; margin-left: auto; padding: 6px 10px; }
+  .ng { display: flex; flex-direction: column; gap: 2px; }
+  .ngt { font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #8a83a0; padding: 0 12px 6px; }
+  .side a { display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 0 12px; border-radius: 10px; color: #b7b0c8; text-decoration: none; font-size: 15px; }
+  .side a:hover { background: var(--card2); color: var(--text); }
+  .side a.on { background: #241c3a; color: #fff; font-weight: 600; }
+  .side svg, .tabbar svg, .top svg, .qa svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .side a em { margin-left: auto; font-style: normal; font-size: 12px; }
+  .side a em.on { color: var(--green); } .side a em.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--amber); } .side a em.dot.bad { background: var(--red); }
+  .nfoot { margin-top: auto; padding-top: 14px; border-top: 1px solid var(--line); }
+  .scrim { display: none; }
+  .shell { flex: 1; min-width: 0; }
+  .top { position: sticky; top: 0; z-index: 8; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 16px 32px;
+    background: rgba(13,11,20,.9); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+  .mbtn { display: none; padding: 9px; }
+  .search { position: relative; flex: 1 1 320px; max-width: 560px; display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 14px; border-radius: 12px;
+    background: var(--card); border: 1px solid var(--line); color: var(--muted); }
+  .search:focus-within { border-color: var(--accent); }
+  .search input { flex: 1; min-width: 0; background: none; border: 0; color: var(--text); font: inherit; outline: none; }
+  .search input::-webkit-search-cancel-button { filter: invert(.6); }
+  .search kbd { font: 12px "Outfit", sans-serif; border: 1px solid #3a3350; border-radius: 6px; padding: 2px 6px; }
+  .qres { position: absolute; left: 0; right: 0; top: 50px; max-height: 60vh; overflow-y: auto; padding: 6px; border-radius: 12px; background: var(--card2);
+    border: 1px solid var(--line); box-shadow: 0 16px 40px rgba(0,0,0,.5); }
+  .qres button { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 9px 12px; white-space: normal; font-weight: 500; }
+  .qres button b { display: block; font-weight: 600; }
+  .qres button span { color: var(--muted); font-size: 13px; font-weight: 400; }
+  .qres button.sel, .qres button:hover { background: #2a2140; }
+  .qres p { padding: 10px 12px; color: var(--muted); }
+  .tacts { margin-left: auto; display: flex; gap: 10px; }
+  .tacts .btn, .tacts button { min-height: 44px; padding: 0 16px; border-radius: 12px; }
+  .flash { animation: flash 1.6s ease-out; }
+  @keyframes flash { 0%, 30% { box-shadow: 0 0 0 3px var(--accent), 0 0 24px rgba(145,70,255,.5); } 100% { box-shadow: 0 0 0 0 transparent; } }
+  /* the page header and Home */
+  .phead { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 6px; }
+  .crumb { font-size: 14px; color: var(--muted); }
+  .phead h1 { font-size: 30px; font-weight: 700; line-height: 1.15; }
+  .phead p { color: #b7b0c8; font-size: 16px; max-width: 760px; }
+  .jumps { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 10px; border-bottom: 1px solid var(--line); }
+  .jumps:empty { display: none; }
+  .jumps a { padding: 10px 14px; color: var(--muted); text-decoration: none; font-weight: 600; font-size: 14px; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+  .jumps a:hover { color: var(--text); border-color: var(--accent); }
+  section.bare { background: none; border: 0; padding: 0; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 16px; }
+  .card { padding: 18px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); color: inherit; text-decoration: none; }
+  .card:hover { border-color: #3a3350; }
+  .card .k { color: #b7b0c8; font-size: 14px; }
+  .card .v { margin-top: 6px; font-size: 26px; font-weight: 700; line-height: 1.2; }
+  .card .d { margin-top: 6px; font-size: 14px; color: var(--muted); }
+  .card .d.ok { color: var(--green); } .card .d.bad { color: var(--red); }
+  .qas { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-top: 12px; }
+  .qa { flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 10px; min-height: 96px; padding: 16px; border-radius: 14px;
+    background: var(--card); font-size: 15px; text-align: left; white-space: normal; }
+  .qa svg { width: 22px; height: 22px; }
+  .qa:hover { background: var(--card2); }
+  .qa small { margin-top: -6px; font-weight: 400; font-size: 13px; color: var(--muted); }
+  .qamsg { margin-top: 12px; }
+  section.live { background: #1a1528; border-color: #3a2f5a; }
+  .pill { font-size: 13px; font-weight: 600; color: #05d9e8; background: #0c2a2e; border-radius: 999px; padding: 4px 10px; }
+  section.look { background: #1f1a12; border-color: #4a3a1c; }
+  section.look h2 { color: #ffd28a; }
+  .lk { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; border-top: 1px solid #3a2f1c; }
+  .lk:first-child { border-top: 0; }
+  .lk > i { margin-top: 7px; width: 8px; height: 8px; border-radius: 50%; background: var(--amber); flex: none; }
+  .lk > i.bad { background: var(--red); }
+  .lk > div { flex: 1; min-width: 0; } .lk b { display: block; } .lk span { color: #c9bfa8; font-size: 14px; }
+  .lk a.btn { border-color: #5a4824; color: #ffd28a; background: none; }
+  .acts .ac { display: flex; align-items: center; gap: 12px; padding: 9px 0; }
+  .acts .av { width: 36px; height: 36px; border-radius: 50%; flex: none; object-fit: cover; display: grid; place-items: center; font-weight: 700; background: #2b2045; color: #c4a3ff; }
+  .acts .ac > div { flex: 1; min-width: 0; } .acts .ac .hint { display: block; }
+  .acts .when { color: var(--muted); font-size: 13px; white-space: nowrap; }
+  body.page-home #pvSection { grid-row: span 2; }
+  body.page-home #tests, body.page-home #tRes { display: none; }
+  body.sidepv main { grid-template-columns: minmax(0, 3fr) minmax(320px, 2fr); }
+  body.sidepv main > section { grid-column: 1; }
+  body.sidepv main > #pvSection { grid-column: 2; align-self: start; position: sticky; top: 96px; }
+  body.sidepv #pvSection h2 { flex-wrap: wrap; }
+  body.sidepv #pvSection .seg { margin-left: 0; flex-basis: 100%; width: max-content; max-width: 100%; overflow-x: auto; }
+  .tabbar { display: none; }
+  .logo { width: 30px; height: 30px; margin-right: -4px; flex: none; }
   .brand { font-family: "Bungee", sans-serif; font-size: 22px; letter-spacing: .04em; background: linear-gradient(90deg, #ff2a6d, var(--accent), #05d9e8); -webkit-background-clip: text; background-clip: text; color: transparent; }
   .ver { color: var(--muted); font-size: 13px; }
-  .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-left: auto; }
   .chip { display: inline-flex; align-items: center; gap: 7px; padding: 5px 11px; border-radius: 99px; background: var(--card2); border: 1px solid var(--line); font-size: 13px; white-space: nowrap; }
   .chip i { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
   .chip.ok i { background: var(--green); box-shadow: 0 0 8px var(--green); }
   .chip.bad i { background: var(--red); }
-  main { max-width: 1180px; margin: 0 auto; padding: 24px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; }
+  main { max-width: 1240px; padding: 28px 32px 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; }
   section { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 20px; min-width: 0; }
   section.wide { grid-column: 1 / -1; }
   h2 { font-size: 17px; font-weight: 700; margin-bottom: 4px; display: flex; align-items: center; gap: 10px; }
@@ -117,9 +198,15 @@
   .reqs td:nth-child(2) { word-break: break-all; }
   .result { margin-top: 8px; font-size: 13px; min-height: 18px; color: var(--muted); word-break: break-word; }
   .result.ok { color: var(--green); } .result.bad { color: var(--red); }
-  .savebar { position: sticky; bottom: 0; grid-column: 1 / -1; display: flex; align-items: center; justify-content: flex-end; gap: 14px; padding: 14px 18px;
-    background: rgba(22,19,31,.95); backdrop-filter: blur(10px); border: 1px solid var(--line); border-radius: 14px; }
-  .savebar .result { margin: 0 auto 0 0; }
+  .savebar { position: sticky; bottom: 0; grid-column: 1 / -1; display: flex; align-items: center; justify-content: flex-end; gap: 12px; flex-wrap: wrap;
+    margin: 0 -32px; padding: 14px 32px; background: rgba(26,21,40,.97); backdrop-filter: blur(10px); border-top: 1px solid #3a2f5a; }
+  .savebar .result { margin: 0 auto 0 0; display: flex; align-items: center; gap: 10px; font-size: 15px; color: var(--text); }
+  .savebar .result::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--amber); flex: none; }
+  .savebar .result.ok::before { background: var(--green); } .savebar .result.bad::before { background: var(--red); }
+  .savebar .result small { color: var(--muted); font-size: 14px; }
+  .savebar button { min-height: 44px; padding: 0 18px; border-radius: 12px; }
+  .savebar.idle { display: none; }
+  main::after { content: ""; grid-column: 1 / -1; height: 28px; }
   .toast { position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%) translateY(20px); padding: 10px 18px; border-radius: 10px; background: var(--card2); border: 1px solid var(--line);
     opacity: 0; transition: all .25s; pointer-events: none; z-index: 10; }
   .toast.show { opacity: 1; transform: translateX(-50%); }
@@ -146,11 +233,6 @@
   .ev input[type=text] { padding: 8px 10px; font-size: 13px; }
 
   [hidden] { display: none !important; }
-  /* tabs */
-  .tabs { flex-basis: 100%; display: flex; gap: 6px; flex-wrap: wrap; margin: 2px 0 -4px; }
-  .tabs button { padding: 7px 16px; border-radius: 99px; background: transparent; border-color: transparent; color: var(--muted); }
-  .tabs button:hover { color: var(--text); border-color: var(--line); }
-  .tabs button.on { background: var(--card2); border-color: var(--accent); color: var(--text); }
   main > section[hidden] { display: none; }
   .addr { display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; align-items: center; margin-top: 12px; }
   .addr b { grid-column: 1 / -1; font-size: 13px; margin-top: 6px; }
@@ -165,8 +247,6 @@
   .wprob > i { width: 10px; height: 10px; margin-top: 6px; border-radius: 50%; background: #ffb020; }
   .wprob.bad > i { background: #ff465a; }
   .wprob .hint { display: block; }
-  .tabs button.mark::after { content: ""; display: inline-block; width: 8px; height: 8px; margin-left: 7px; border-radius: 50%; background: #ffb020; }
-  .tabs button.mark.bad::after { background: #ff465a; }
   #wrSignals { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px 18px; margin-top: 10px; }
   #wrSignals div { display: flex; justify-content: space-between; gap: 10px; }
   .rlwins { margin: 6px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; }
@@ -187,34 +267,98 @@
   .counts b { font-size: 15px; }
   pre.code { margin-top: 6px; padding: 9px 12px; border-radius: 10px; background: var(--bg); border: 1px solid var(--line); white-space: pre-wrap; word-break: break-all; }
 
+  @media (max-width: 1100px) {
+    main, body.sidepv main { grid-template-columns: minmax(0, 1fr); }
+    body.sidepv main > #pvSection { grid-column: 1; grid-row: auto !important; position: static; order: 50; }
+    .savebar { order: 100; }
+    body.page-home #pvSection { grid-row: auto; }
+  }
   @media (max-width: 860px) {
     .sched-row { grid-template-columns: 1fr 1fr; }
-    main { grid-template-columns: minmax(0, 1fr); padding: 16px; }
+    main { padding: 18px 16px 0; gap: 16px; }
     .grid2 { grid-template-columns: 1fr; }
-    header { padding: 12px 16px; }
-    .chips { margin-left: 0; }
     .urls td:nth-child(2) { display: none; }
+    /* phone: the sidebar becomes a drawer, with a tab bar at the bottom */
+    .side { position: fixed; left: 0; top: 0; bottom: 0; width: min(300px, 86vw); height: auto; transform: translateX(-102%); transition: transform .25s; }
+    body.menu .side { transform: none; box-shadow: 0 0 60px rgba(0,0,0,.6); }
+    body.menu .scrim { display: block; position: fixed; inset: 0; z-index: 15; background: rgba(0,0,0,.5); }
+    .sclose, .mbtn { display: inline-flex; }
+    .top { padding: 10px 12px; gap: 8px; flex-wrap: nowrap; }
+    .search { flex: 1; height: 42px; }
+    .search kbd, .tacts { display: none; }
+    .phead h1 { font-size: 26px; } .phead p { font-size: 15px; }
+    .jumps { flex-wrap: nowrap; overflow-x: auto; }
+    .jumps a { white-space: nowrap; }
+    .cards { grid-template-columns: 1fr 1fr; gap: 10px; }
+    .card { padding: 14px; } .card .v { font-size: 18px; } .card .d { font-size: 13px; }
+    .qas { grid-template-columns: 1fr 1fr; gap: 10px; }
+    .qa { min-height: 84px; }
+    body.page-home #pvSection { display: none; }
+    .savebar { margin: 0 -16px; padding: 12px 16px; bottom: 64px; }
+    .tabbar { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 12; padding: 4px 8px calc(6px + env(safe-area-inset-bottom));
+      background: #110e19; border-top: 1px solid var(--line); }
+    .tabbar a, .tabbar button { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 56px;
+      padding: 0; border: 0; border-radius: 10px; background: none; color: var(--muted); text-decoration: none; font-size: 12px; font-weight: 500; }
+    .tabbar svg { width: 22px; height: 22px; }
+    .tabbar a.on { color: #c4a3ff; }
+    body { padding-bottom: 70px; }
+    .toast { bottom: 140px; }
   }
 </style>
 </head>
 <body>
-<header>
-  <img class="logo" src="/static/icon/icon.svg" alt="" width="34" height="34"><div class="brand">VIBE TV</div><div class="ver" id="ver"></div>
-  <div class="chips">
-    <span class="chip" id="cTv"><i></i><span>TVs</span></span>
-    <span class="chip" id="cShow"><i></i><span>Showing</span></span>
-    <span class="chip" id="cOv"><i></i><span>Overlays</span></span>
-    <span class="chip" id="cTw"><i></i><span>Twitch API</span></span>
-    <a class="btn" href="/tv" target="_blank">Open TV page</a>
+<nav class="side" id="side" aria-label="Settings pages">
+  <div class="sbrand"><img class="logo" src="/static/icon/icon.svg" alt="" width="30" height="30"><div class="brand">VIBE TV</div><span class="ver" id="ver"></span>
+    <button class="sclose" onclick="menu(false)" aria-label="Close the menu">✕</button></div>
+    <div class="ng"><a href="#home" data-page="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Home</span><em></em></a></div>
+    <div class="ng"><div class=ngt>On stream</div><a href="#alerts" data-page="alerts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10 21h4"/></svg><span>Alerts</span><em></em></a><a href="#overlay" data-page="overlay"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8"/></svg><span>Stream overlay</span><em></em></a><a href="#lights" data-page="lights"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5V16h8v-2.5A6 6 0 0 0 12 3z"/></svg><span>Lights</span><em></em></a><a href="#commands" data-page="commands"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h7"/></svg><span>Commands overlay</span><em></em></a></div>
+    <div class="ng"><div class=ngt>Games &amp; giveaways</div><a href="#roulette" data-page="roulette"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3v9l6 4"/></svg><span>Roulette</span><em></em></a><a href="#brb" data-page="brb"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="12" rx="3"/><path d="M8 11v4M6 13h4M15 12h.01M18 14h.01"/></svg><span>Be right back</span><em></em></a><a href="#vibesmas" data-page="vibesmas"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="9" width="18" height="8" rx="2"/><circle cx="7" cy="19" r="2"/><circle cx="17" cy="19" r="2"/><path d="M7 9V5h6l3 4"/></svg><span>Vibesmas Express</span><em></em></a></div>
+    <div class="ng"><div class=ngt>Connections</div><a href="#twitch" data-page="twitch"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h16v11l-5 5h-4l-3 3v-3H4z"/><path d="M10 8v4M15 8v4"/></svg><span>Twitch</span><em></em></a><a href="#tiktok" data-page="tiktok"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3v11a4 4 0 1 1-4-4"/><path d="M14 3c0 3 2 5 5 5"/></svg><span>TikTok LIVE</span><em></em></a><a href="#mixitup" data-page="mixitup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg><span>MixItUp</span><em></em></a><a href="#tts" data-page="tts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9a4 4 0 0 1 0 6"/></svg><span>Text to speech</span><em></em></a></div>
+    <div class="ng"><div class=ngt>After the show</div><a href="#credits" data-page="credits"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5z"/><path d="M9 8h6M9 12h6M9 16h4"/></svg><span>Credits</span><em></em></a><a href="#wrapped" data-page="wrapped"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Wrapped</span><em></em></a></div>
+    <div class="ng nfoot"><a href="#backup" data-page="backup"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1l2-1.6-2-3.4-2.4 1a7 7 0 0 0-1.7-1L14.5 3h-5l-.3 2.6a7 7 0 0 0-1.7 1l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 1.7 1l.3 2.4h5l.3-2.6a7 7 0 0 0 1.7-1l2.4 1 2-3.4-2-1.6c.1-.3.1-.7.1-1z"/></svg><span>Setup &amp; backup</span><em></em></a></div>
+</nav>
+<div class="scrim" onclick="menu(false)"></div>
+<div class="shell">
+<div class="top">
+  <button class="mbtn" onclick="menu(true)" aria-label="Open the menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+  <div class="search">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input type="search" id="q" placeholder="Search settings, like “claim timer” or “TikTok voice”" aria-label="Search settings" autocomplete="off"><kbd>Ctrl K</kbd>
+    <div class="qres" id="qres" role="listbox" hidden></div>
   </div>
-  <nav class="tabs" id="tabs" aria-label="Settings sections">
-    <button data-tab="alerts">Alerts</button><button data-tab="overlay">Stream overlay</button><button data-tab="tiktok">TikTok</button>
-    <button data-tab="credits">Credits</button><button data-tab="brb">Be right back</button><button data-tab="vibesmas">Vibesmas</button><button data-tab="roulette">Roulette</button><button data-tab="wrapped">Wrapped</button><button data-tab="setup">Setup</button>
-  </nav>
-</header>
+  <div class="tacts"><a class="btn" href="/tv" target="_blank">Open TV page</a><button class="primary" onclick="goTest()">Test an alert</button></div>
+</div>
 
 <main>
-  <section data-tab="alerts overlay tiktok credits brb vibesmas" id="pvSection">
+  <div class="phead wide" id="phead">
+    <div class="crumb" id="pcrumb"></div>
+    <h1 id="ptitle">Home</h1>
+    <p id="pdesc"></p>
+    <div class="jumps" id="pjumps"></div>
+  </div>
+
+  <section class="wide bare" data-tab="home">
+    <div class="cards" id="homeCards"></div>
+  </section>
+
+  <section class="wide bare" data-tab="home">
+    <h2>Quick actions</h2>
+    <div class="qas">
+      <button class="qa" onclick="qaRoulette()"><svg style="color:#b483ff" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3v9l6 4"/></svg>Start a roulette<small>Prize and winners</small></button>
+      <button class="qa" onclick="showPage('brb')"><svg style="color:#05d9e8" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="12" rx="3"/><path d="M8 11v4M6 13h4M15 12h.01M18 14h.01"/></svg>Be right back<small>Games for chat</small></button>
+      <button class="qa" onclick="qaMessage(true)"><svg style="color:#ff7aa2" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H8l-4 4z"/></svg>Show a message<small>On your screens</small></button>
+      <button class="qa" onclick="qaCredits()"><svg style="color:#ffb547" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5z"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>Roll the credits<small>End of stream</small></button>
+      <button class="qa" onclick="testLights('color')"><svg style="color:#3ddc84" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5V16h8v-2.5A6 6 0 0 0 12 3z"/></svg>Flash the lights<small>Test a colour</small></button>
+    </div>
+    <div class="row qamsg" id="qaMsg" hidden><input type="text" id="qaMsgText" placeholder="Your message, like “Back in 5!”" maxlength="200">
+      <button class="primary" onclick="qaSend()">Show it</button><button onclick="qaMessage(false)">Cancel</button></div>
+  </section>
+
+  <section class="wide live" data-tab="home" id="homeRl" hidden>
+    <div class="row"><h2 style="margin:0">Roulette</h2><span class="pill" id="homeRlPhase"></span><span class="hint" id="homeRlPrize"></span><span class="hint" id="homeRlCount" style="margin-left:auto"></span></div>
+    <div class="row" style="margin-top:12px"><button class="primary" onclick="rlDo('now')">Spin now</button><button onclick="rlDo('more')">+30 seconds</button>
+      <button onclick="rlDo('reroll')">Reroll</button><button class="danger" onclick="rlDo('cancel')">Cancel round</button><a href="#roulette" style="margin-left:auto">Roulette page</a></div>
+  </section>
+  <section data-tab="home alerts overlay tiktok credits brb vibesmas roulette" id="pvSection">
     <h2>Live preview <span class="seg" id="pvSeg"><button class="on" data-pv="tv">TV</button><button data-pv="overlay">Stream overlay</button><button data-pv="tiktok">TikTok</button><button data-pv="credits">Credits</button><button data-pv="brb">BRB</button></span></h2>
     <p class="hint" id="pvHint">What the TV shows right now. Test buttons play on every connected TV.</p>
     <div class="preview" id="pv"><iframe id="pvframe" src="/tv?preview=1" title="TV preview"></iframe></div>
@@ -248,6 +392,16 @@
       <button onclick="call('/reload')">Reload screens</button>
     </div>
     <div class="result" id="tRes"></div>
+  </section>
+
+  <section class="look" data-tab="home" id="homeLook" hidden>
+    <h2>Needs a look</h2>
+    <div id="homeLookList"></div>
+  </section>
+
+  <section data-tab="home" id="homeAct">
+    <h2>Recent activity</h2>
+    <div id="homeActList" class="acts"></div>
   </section>
 
   <section data-tab="alerts">
@@ -293,7 +447,7 @@
 
   <section data-tab="brb">
     <h2>Be right back <span class="chip" id="brbChip"><i></i><span>Not running</span></span></h2>
-    <p class="hint">Games for chat while you step away, with a countdown. Chat plays by typing in Twitch chat, so it needs <b>Connect Twitch</b> (Setup).</p>
+    <p class="hint">Games for chat while you step away, with a countdown. Chat plays by typing in Twitch chat, so it needs <b>Connect Twitch</b> (on the Twitch page).</p>
     <div class="row" style="margin-top:14px;flex-wrap:wrap">
       <button class="primary" onclick="brbStart()">Start BRB</button>
       <input type="number" id="brbMins" min="1" max="120" style="width:80px;flex:none" title="Minutes"><span class="hint" style="flex:none">min</span>
@@ -377,7 +531,7 @@
     </div>
   </section>
 
-  <section data-tab="setup">
+  <section data-tab="twitch">
     <h2>Twitch API</h2>
     <p class="hint">Optional. Adds real display names, avatars, last game and clips. Create an app at
       <a href="https://dev.twitch.tv/console/apps" target="_blank" rel="noopener">dev.twitch.tv/console</a> (any redirect URL, e.g. http://localhost).</p>
@@ -438,6 +592,22 @@
     <div class="routes" id="routes"></div>
   </section>
 
+  <section class="wide" data-tab="tiktok">
+    <h2>TikTok LIVE <span class="chip" id="ttChip"><i></i><span>Off</span></span></h2>
+    <p class="hint">Optional. Shows follows, subscriptions and gifts from your own TikTok LIVE, with the same cards, queues and routing.
+      It uses <a href="https://github.com/isaackogan/TikTokLive" target="_blank" rel="noopener">TikTokLive</a>, an unofficial open source library
+      that reads the same live feed the TikTok app shows. TikTok doesn't support it, so it can stop working for a while when TikTok changes things.</p>
+    <label class="switch"><span>Listen to my TikTok LIVE<br><span class="hint">Checks every minute whether you're live, and connects when you are.</span></span><input type="checkbox" data-k="tiktok_enabled"></label>
+    <div class="grid2" style="grid-template-columns:repeat(auto-fill, minmax(240px, 1fr))">
+      <label class="f"><span>Your TikTok username</span><input type="text" class="mono" data-k="tiktok_username" placeholder="your_username" autocomplete="off" spellcheck="false"></label>
+      <label class="f"><span>Smallest gift shown <span class="hint">(coins, combo total)</span></span><input type="number" data-k="tiktok_min_coins" min="0" step="1"></label>
+      <label class="f"><span>Signing key <span class="hint">(optional, from eulerstream.com)</span></span><input type="password" class="mono" data-k="tiktok_sign_key" id="ttKey" autocomplete="new-password" spellcheck="false"></label>
+    </div>
+    <div class="result" id="ttRes"></div>
+    <div class="row" style="margin-top:8px"><span class="hint" style="flex:none">Test (no TikTok needed):</span>
+      <button onclick="testTikTok('follow')">Follow</button><button onclick="testTikTok('sub')">Subscription</button>
+      <button onclick="testTikTok('gift', 'small')">Small gift</button><button onclick="testTikTok('gift', 'big')">Big gift</button></div>
+  </section>
   <section data-tab="tiktok">
     <h2>TikTok widgets for OBS</h2>
     <p class="hint">Four see-through widgets with profile pictures, each its own Browser Source. They update live while you're on TikTok LIVE
@@ -510,24 +680,8 @@
     <input type="file" id="gfxFile" accept="video/mp4,video/webm,video/quicktime,.mov,.m4v" hidden>
   </section>
 
-  <section class="wide" data-tab="tiktok">
-    <h2>TikTok LIVE <span class="chip" id="ttChip"><i></i><span>Off</span></span></h2>
-    <p class="hint">Optional. Shows follows, subscriptions and gifts from your own TikTok LIVE, with the same cards, queues and routing.
-      It uses <a href="https://github.com/isaackogan/TikTokLive" target="_blank" rel="noopener">TikTokLive</a>, an unofficial open source library
-      that reads the same live feed the TikTok app shows. TikTok doesn't support it, so it can stop working for a while when TikTok changes things.</p>
-    <label class="switch"><span>Listen to my TikTok LIVE<br><span class="hint">Checks every minute whether you're live, and connects when you are.</span></span><input type="checkbox" data-k="tiktok_enabled"></label>
-    <div class="grid2" style="grid-template-columns:repeat(auto-fill, minmax(240px, 1fr))">
-      <label class="f"><span>Your TikTok username</span><input type="text" class="mono" data-k="tiktok_username" placeholder="your_username" autocomplete="off" spellcheck="false"></label>
-      <label class="f"><span>Smallest gift shown <span class="hint">(coins, combo total)</span></span><input type="number" data-k="tiktok_min_coins" min="0" step="1"></label>
-      <label class="f"><span>Signing key <span class="hint">(optional, from eulerstream.com)</span></span><input type="password" class="mono" data-k="tiktok_sign_key" id="ttKey" autocomplete="new-password" spellcheck="false"></label>
-    </div>
-    <div class="result" id="ttRes"></div>
-    <div class="row" style="margin-top:8px"><span class="hint" style="flex:none">Test (no TikTok needed):</span>
-      <button onclick="testTikTok('follow')">Follow</button><button onclick="testTikTok('sub')">Subscription</button>
-      <button onclick="testTikTok('gift', 'small')">Small gift</button><button onclick="testTikTok('gift', 'big')">Big gift</button></div>
-  </section>
 
-  <section class="wide" data-tab="tiktok">
+  <section class="wide" data-tab="mixitup">
     <h2>MixItUp commands <span class="chip" id="mxChip"><i></i><span>Not set up</span></span></h2>
     <p class="hint">Runs a MixItUp command when something happens on your TikTok LIVE, alongside the alert. In MixItUp, turn on
       <b>Services &gt; Developer API</b>. It only listens on the PC it runs on, so that PC needs a one-time port forward for the NAS to reach it
@@ -564,10 +718,10 @@
       <button onclick="testChatCommand()">Send</button></div>
   </section>
 
-  <section class="wide" data-tab="tiktok">
+  <section class="wide" data-tab="commands">
     <h2>Commands overlay</h2>
     <p class="hint">Your chat commands on your stream, see-through and separate from the main overlay. Add an address below as its own browser
-      source or layer. The commands come from <b>Chat commands</b> above: say what each one does there, pick its color, and untick <b>Show</b> to
+      source or layer. The commands come from <b>Chat commands</b> on the MixItUp page: say what each one does there, pick its color, and untick <b>Show</b> to
       leave one off. The border takes the color of the command that's up.</p>
     <div class="addr" id="cmdAddr"></div>
     <div class="grid2" style="grid-template-columns:repeat(auto-fill, minmax(200px, 1fr));margin-top:10px">
@@ -585,7 +739,7 @@
     <label class="switch"><span>Hide it while I'm not live on TikTok</span><input type="checkbox" data-k="tiktok_cmds_hide_offline"></label>
   </section>
 
-  <section class="wide" data-tab="tiktok">
+  <section class="wide" data-tab="tts">
     <h2>Text to speech <span class="chip" id="ttsChip"><i></i><span>Off</span></span></h2>
     <p class="hint">Reads TikTok LIVE chat aloud (and anything MixItUp sends to <span class="mono">/tts</span>), one message at a time, in a Microsoft Edge
       voice. It plays on the stream overlay by default (in OBS, tick <b>Control audio via OBS</b> on the Browser Source). Uses
@@ -669,7 +823,7 @@
     <pre class="mono code" id="crSeen"></pre>
   </section>
 
-  <section class="wide" data-tab="setup">
+  <section class="wide" data-tab="lights">
     <h2>Lights</h2>
     <p class="hint">Vibe TV calls these when a card starts and ends. <span class="mono">{hex}</span> becomes the colour picked from the raider's avatar.
       For <a href="https://github.com/TTV-VibesByVince/Govee-Lights-Controller" target="_blank" rel="noopener">Govee Lights Controller</a> (V1.3+), turn on <b>Settings &gt; Accept requests from my network</b> on the PC, then use its address, e.g.
@@ -750,7 +904,7 @@
   <section class="wide" data-tab="wrapped">
     <h2>Wrapped <span class="chip" id="wrChip"><i></i><span>Off</span></span></h2>
     <p class="hint">Counts your year as it happens, for a Wrapped show at the end of it. It saves totals for each person and stream, and never what
-      people say. The count starts the first time you switch it on. It listens to Twitch (Setup &gt; <b>Connect Twitch</b>) and to TikTok LIVE if that's on.
+      people say. The count starts the first time you switch it on. It listens to Twitch (Twitch &gt; <b>Connect Twitch</b>) and to TikTok LIVE if that's on.
       Bots on the Credits tab's "never" list are left out.</p>
     <label class="switch"><span>Record my year<br><span class="hint">Switching it off pauses the count and keeps everything.</span></span><input type="checkbox" data-k="wrapped_on"></label>
     <div class="result" id="wrRes"></div>
@@ -795,7 +949,7 @@
     <div class="evlist" id="evlist"></div>
   </section>
 
-  <section class="wide" data-tab="setup">
+  <section class="wide" data-tab="backup">
     <h2>Backup</h2>
     <p class="hint">All your settings in one file: timings, text, colours, theme and schedule, light URLs and Twitch keys. Logo files aren't included;
       they're in the <span class="mono">media</span> folder.</p>
@@ -809,21 +963,23 @@
     <div class="result" id="bkRes"></div>
   </section>
 
-  <section class="wide" data-tab="setup">
+  <section class="wide" data-tab="mixitup">
     <h2>Last requests received</h2>
     <p class="hint">The last event URLs that reached Vibe TV, newest first, exactly as they arrived. Use it to check MixItUp filled in its variables:
       an empty <span class="mono">tier=</span> or a leftover <span class="mono">$variable</span> means that identifier didn't exist for that event.</p>
     <table class="urls reqs" id="reqs"></table>
   </section>
 
-  <section class="wide" data-tab="setup">
+  <section class="wide" data-tab="mixitup">
     <h2>MixItUp URLs</h2>
     <p class="hint">Use these in MixItUp's Web Request action. They point at this server's address.</p>
     <table class="urls" id="urls"></table>
   </section>
 
-  <div class="savebar"><div class="result" id="saveRes"></div><button onclick="load()">Discard changes</button><button class="primary" id="saveBtn" onclick="save()">Save settings</button></div>
+  <div class="savebar idle" id="saveBar"><div class="result" id="saveRes"></div><button onclick="load()">Discard changes</button><button class="primary" id="saveBtn" onclick="save()">Save settings</button></div>
 </main>
+</div>
+<nav class="tabbar" aria-label="Main"><a href="#home" data-page="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Control</a><a href="#alerts" data-page="alerts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10 21h4"/></svg>Alerts</a><a href="#roulette" data-page="roulette"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3v9l6 4"/></svg>Games</a><button onclick="menu(true)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>Everything</button></nav>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -855,7 +1011,7 @@ async function load() {
     else if (k === "twitch_client_secret" || k === "tiktok_sign_key") { el.value = ""; el.placeholder = s[k + "_set"] ? "Saved. Leave blank to keep it (- clears it)" : "Not set"; }
     else el.value = s[k] ?? "";
   });
-  dirty = false; setRes($("saveRes"), null, "");
+  dirty = false; DIRTY.clear(); setRes($("saveRes"), null, ""); saveBar();
   renderStatus(); renderMedia(); renderUrls(); renderThemes(); renderSched(s.theme_schedule || []); renderEvents(); renderRoutes(); renderCredits(); renderSources(); renderReqs(); speedLabel(); renderBrb(); renderVibesmas(); renderLikeMoments(); renderGiftFx(); renderRoulette(); if (location.hash === "#wrapped") loadWrapped(); delete $("mxChat").dataset.live; renderMixItUp();
   loadVoices(s.tts_voice);
   if (s.mixitup_url) loadMixItUp(false);
@@ -1048,7 +1204,31 @@ function collectEvents() {
   });
   return { texts, colors };
 }
-function markDirty() { dirty = true; setRes($("saveRes"), null, "Unsaved changes"); }
+/* unsaved changes: the bar at the bottom names what changed */
+const DIRTY = new Set();
+function markDirty() { dirty = true; saveBar(); }
+function saveBar() {
+  const res = $("saveRes");
+  if (dirty) {
+    const names = [...DIRTY], n = names.length;
+    res.className = "result";
+    res.innerHTML = (n > 1 ? `${n} unsaved changes` : "Unsaved changes") + (n ? ` <small>${esc(names.slice(0, 3).join(", "))}${n > 3 ? ` and ${n - 3} more` : ""}</small>` : "");
+  }
+  $("saveBar").classList.toggle("idle", !dirty && !res.classList.contains("bad"));
+}
+function fieldName(el) {                        // what a changed control is called, for the save bar
+  const lab = el.closest("label.f, label.switch, .gfxrow, .ev, .rrow, .csec");
+  const span = lab && lab.querySelector(":scope > span, h4, .gfxhead b, .gfxhead input, :scope > div:first-child, label");
+  let t = span ? (span.value || span.firstChild && span.firstChild.textContent || span.textContent) : "";
+  if (!t || !t.trim()) { const h = el.closest("section") && el.closest("section").querySelector("h2"); t = h ? h.firstChild.textContent : ""; }
+  return t.trim().replace(/\s+/g, " ").slice(0, 40);
+}
+["input", "change"].forEach(type => document.querySelector("main").addEventListener(type, e => {
+  const el = e.target;
+  if (!el.matches("input, select, textarea") || el.closest("#tests, #qaMsg, .qres") || el.type === "file" || !el.closest("section")) return;
+  if (!el.dataset.k && !el.closest(".gfxrow, .ev, .rrow, .csec, #sched, .ccrow, .checks")) return;     // a box that isn't a setting (a prize, a test name)
+  setTimeout(() => { if (dirty) { const n = fieldName(el); if (n) DIRTY.add(n); saveBar(); } });
+}, true));
 
 /* ── backup ─────────────────────────────────────────────────────────── */
 function backup() {
@@ -1074,16 +1254,7 @@ function renderStatus() {
   const st = state.status;
   rlStatus();
   $("ver").textContent = "v" + state.version;
-  const tv = $("cTv"); tv.className = "chip " + (st.tvs_connected ? "ok" : "bad");
-  tv.lastChild.textContent = st.tvs_connected === 1 ? "1 TV connected" : `${st.tvs_connected} TVs connected`;
-  $("cShow").lastChild.textContent = "Showing: " + st.showing + (st.queued ? ` (+${st.queued} queued)` : "");
-  $("cShow").className = "chip " + (st.showing === "logo" ? "" : "ok");
-  const ov = $("cOv"), n = st.overlays_connected || 0;
-  ov.className = "chip " + (n ? "ok" : "");
-  ov.lastChild.textContent = (n === 1 ? "1 overlay" : `${n} overlays`)
-    + (st.showing_overlay && st.showing_overlay !== "nothing" ? ": " + st.showing_overlay : "") + (st.queued_overlay ? ` (+${st.queued_overlay})` : "");
-  const tw = $("cTw"); tw.className = "chip " + (st.twitch_api ? "ok" : "");
-  tw.lastChild.textContent = st.twitch_api ? "Twitch API on" : "Twitch API off";
+  renderHome();
   if (st.last_lights) $("lightRes").textContent = st.last_lights;
   const wn = st.widgets_connected || 0, cn = st.credits_connected || 0;
   $("wChip").className = "chip " + (wn ? "ok" : ""); $("wChip").lastChild.textContent = wn === 1 ? "1 open" : `${wn} open`;
@@ -1106,9 +1277,6 @@ function renderStatus() {
   chip.lastChild.textContent = TT[tt.state] || tt.state;
   setRes($("ttRes"), tt.state === "error" ? false : tt.state === "live" ? true : null,
     (tt.detail || "") + (tt.state === "live" ? ` · this session: ${tt.counts.follow} follows, ${tt.counts.sub} subs, ${tt.counts.gift} gifts, ${tt.counts.share || 0} shares` : ""));
-  const wt = document.querySelector('#tabs [data-tab="wrapped"]');
-  wt.classList.toggle("mark", !!st.wrapped); wt.classList.toggle("bad", st.wrapped === "bad");
-  wt.title = st.wrapped === "bad" ? "Wrapped isn't getting everything" : st.wrapped ? "Wrapped needs a look" : "";
   const mx = st.mixitup || {}, last = mx.last;
   $("mxChip").className = "chip " + (!mx.url_set ? "" : last && !last.ok ? "bad" : "ok");
   $("mxChip").lastChild.textContent = !mx.url_set ? "Not set up" : last && !last.ok ? "Problem" : "Ready";
@@ -1429,7 +1597,7 @@ function renderTwitchLive(t) {
   else if (t.state === "live") setRes($("tlRes"), true, `Listening to ${t.events} kinds of events` + (t.last_event ? ` · last one at ${new Date(t.last_event * 1000).toLocaleTimeString()}` : ""));
   else if (!t.login) setRes($("tlRes"), null, "");
   $("crTwitchNote").textContent = t.account ? `Twitch is connected as @${t.account}: mods and VIPs who chat are added by themselves.`
-    : "Twitch isn't connected (Setup tab), so the credits are filled from your alerts.";
+    : "Twitch isn't connected (Twitch page), so the credits are filled from your alerts.";
 }
 
 async function testTwitch() {
@@ -1503,7 +1671,7 @@ function showPreview(which) {
   $("pvHint").textContent = PV_HINT[which];
   $("pvSampleRow").hidden = !(which === "tiktok" || which === "credits");
   $("pvReplayRow").hidden = which !== "credits";
-  $("tests").hidden = !(which === "tv" || which === "overlay");
+  $("tests").hidden = $("tRes").hidden = !(which === "tv" || which === "overlay") || !["alerts", "overlay"].includes(page);
 }
 $("pvSeg").querySelectorAll("button").forEach(b => b.onclick = () => showPreview(b.dataset.pv));
 $("pvSample").addEventListener("change", () => showPreview(pvNow));
@@ -1580,23 +1748,197 @@ async function wrForget() {
 }
 $("wrFile").addEventListener("change", e => { const f = e.target.files[0]; e.target.value = ""; if (f) wrRestore(f); });
 
-/* ── tabs ───────────────────────────────────────────────────────────── */
-const TAB_PREVIEW = { alerts: "tv", overlay: "overlay", tiktok: "tiktok", credits: "credits", brb: "brb", vibesmas: "tv", roulette: "overlay" };
-function showTab(tab) {
-  if (!TAB_PREVIEW[tab] && tab !== "setup" && tab !== "wrapped") tab = "alerts";
-  if (tab === "roulette") rlStatus();
-  if (tab === "wrapped") loadWrapped();
-  $("tabs").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
-  document.querySelectorAll("main > section[data-tab]").forEach(sec => { sec.hidden = !sec.dataset.tab.split(" ").includes(tab); });
-  if (TAB_PREVIEW[tab] && TAB_PREVIEW[tab] !== pvNow) showPreview(TAB_PREVIEW[tab]);
-  if (location.hash !== "#" + tab) history.replaceState(null, "", "#" + tab);
-  try { localStorage.setItem("vibetv.tab", tab); } catch (e) {}
+/* ── pages: the sidebar, the page header, the phone's tab bar ────── */
+const PAGES = {
+  home: ["", "Home", ""],
+  alerts: ["On stream", "Alerts", "What plays on your TVs when someone follows, subs, raids or cheers. Test them here, and set the logo, timing, theme and words."],
+  overlay: ["On stream", "Stream overlay", "The see-through page in OBS or Meld: which alerts show on your stream, where, and how big."],
+  lights: ["On stream", "Lights", "Your lights take the colour of each alert, from the person's picture."],
+  commands: ["On stream", "Commands overlay", "Your chat commands on stream, in their own see-through browser source."],
+  roulette: ["Games & giveaways", "Roulette", "A giveaway in the middle of your overlay. Chat types !join, the reel picks a winner."],
+  brb: ["Games & giveaways", "Be right back", "Games for chat while you step away, with a countdown."],
+  vibesmas: ["Games & giveaways", "Vibesmas Express", "Your holiday hype train: a video and a gold title when a hype train starts."],
+  twitch: ["Connections", "Twitch", "Connect your Twitch account for chat, follows, subs and the rest, and add API keys for names, pictures and clips."],
+  tiktok: ["Connections", "TikTok LIVE", "Alerts from your TikTok LIVE, widgets for OBS, like moments and gift effects."],
+  mixitup: ["Connections", "MixItUp", "Run MixItUp commands from TikTok, and the URLs MixItUp calls to send Twitch events here."],
+  tts: ["Connections", "Text to speech", "Reads TikTok chat and MixItUp messages aloud, one at a time."],
+  credits: ["After the show", "Credits", "End-of-stream credits with everyone who followed, subbed, gifted, raided and chatted."],
+  wrapped: ["After the show", "Wrapped", "Your year, counted as it happens, for a Wrapped show at the end of it."],
+  backup: ["", "Setup & backup", "Save all your settings to one file, or bring them back."],
+};
+const PAGE_ALIAS = { setup: "twitch" };       // old links (#setup was Twitch, lights and backup)
+const SIDE_PREVIEW = ["tiktok", "credits", "brb", "vibesmas", "roulette"];
+const PAGE_PREVIEW = { home: "tv", alerts: "tv", overlay: "overlay", tiktok: "tiktok", credits: "credits", brb: "brb", vibesmas: "tv", roulette: "overlay" };
+let page = "";
+function showPage(name, opts = {}) {
+  name = PAGE_ALIAS[name] || name;
+  if (!PAGES[name]) name = "home";
+  const changed = name !== page;
+  page = name;
+  if (name === "roulette") rlStatus();
+  if (name === "wrapped") loadWrapped();
+  document.body.className = document.body.className.replace(/\bpage-\S+/g, "").trim() + " page-" + name;
+  document.querySelectorAll("[data-page]").forEach(a => a.classList.toggle("on", a.dataset.page === name || (a.closest(".tabbar") && name !== "home" && name !== "alerts" && a.dataset.page === "roulette" && PAGES[name][0] === "Games & giveaways")));
+  const secs = [...document.querySelectorAll("main > section[data-tab]")];
+  secs.forEach(sec => { sec.hidden = !sec.dataset.tab.split(" ").includes(name); });
+  if (name === "home") { $("homeLook").hidden = !lookItems().length; $("homeRl").hidden = !rlLive(); }
+  const [group, title, desc] = PAGES[name];
+  $("pcrumb").textContent = group ? group + " / " + title : "";
+  $("pcrumb").hidden = !group;
+  $("ptitle").textContent = title;
+  $("pdesc").textContent = name === "home" ? homeSummary() : desc;
+  const own = secs.filter(sec => !sec.hidden && sec.dataset.tab === name && sec.querySelector("h2"));
+  $("pjumps").innerHTML = name !== "home" && own.length >= 3 ? own.map((sec, i) => `<a href="#${name}" data-jump="${i}">${esc(sec.querySelector("h2").firstChild.textContent.trim())}</a>`).join("") : "";
+  $("pjumps").querySelectorAll("a").forEach(a => a.onclick = e => { e.preventDefault(); jumpTo(own[+a.dataset.jump]); });
+  $("tests").hidden = $("tRes").hidden = !["alerts", "overlay"].includes(name) || !["tv", "overlay"].includes(pvNow);
+  if (PAGE_PREVIEW[name] && PAGE_PREVIEW[name] !== pvNow) showPreview(PAGE_PREVIEW[name]);
+  const side = SIDE_PREVIEW.includes(name);         // feature pages: their settings on the left, the preview beside them
+  document.body.classList.toggle("sidepv", side);
+  $("pvSection").style.gridRow = side ? `2 / span ${Math.max(1, own.length + secs.filter(x => !x.hidden && x.dataset.tab === name && !x.querySelector("h2")).length)}` : "";
+  if (location.hash !== "#" + name) history.replaceState(null, "", "#" + name);
+  try { localStorage.setItem("vibetv.tab", name); } catch (e) {}
+  menu(false);
+  if (changed && !opts.keepScroll) scrollTo(0, 0);
 }
-$("tabs").querySelectorAll("button").forEach(b => b.onclick = () => showTab(b.dataset.tab));
-addEventListener("hashchange", () => showTab(location.hash.slice(1)));
+function jumpTo(el) {
+  const y = el.getBoundingClientRect().top + scrollY - document.querySelector(".top").offsetHeight - 16;
+  scrollTo({ top: y, behavior: "smooth" });
+  el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash");
+}
+function menu(open) { document.body.classList.toggle("menu", !!open); }
+document.querySelectorAll("a[data-page]").forEach(a => a.onclick = e => { e.preventDefault(); showPage(a.dataset.page); });
+addEventListener("hashchange", () => showPage(location.hash.slice(1)));
+function goTest() { showPage("alerts"); setTimeout(() => jumpTo($("pvSection")), 50); }
+
+/* ── Home: what's connected, quick actions, what needs a look, what happened ── */
+const ago = t => { const s = Date.now() / 1000 - t; return s < 60 ? "just now" : s < 3600 ? Math.round(s / 60) + " min" : s < 86400 ? Math.round(s / 3600) + " h" : Math.round(s / 86400) + " d"; };
+function lookItems() {
+  if (!state) return [];
+  const st = state.status, out = [];
+  if (st.wrapped) out.push({ bad: st.wrapped === "bad", title: st.wrapped === "bad" ? "Wrapped isn't getting everything" : "Wrapped has something to check", detail: "See What's coming in", page: "wrapped" });
+  const tl = st.twitch_live || {};
+  if (tl.state === "error") out.push({ bad: true, title: "Twitch has a problem", detail: tl.detail || "", page: "twitch" });
+  const tt = st.tiktok || {};
+  if (tt.state === "error") out.push({ bad: true, title: "TikTok LIVE has a problem", detail: tt.detail || "", page: "tiktok" });
+  const ts = st.tts || {};
+  if (ts.error) out.push({ title: "Text to speech had a problem", detail: ts.error, page: "tts" });
+  const mx = (st.mixitup || {}).last;
+  if (mx && !mx.ok) out.push({ title: "A MixItUp command didn't run", detail: mx.detail || "", page: "mixitup" });
+  return out;
+}
+function rlLive() { const r = ((state || {}).status || {}).roulette || {}; return r.phase && r.phase !== "idle" && state.settings.roulette_on; }
+function homeSummary() {
+  if (!state) return "";
+  const st = state.status, live = [((st.tiktok || {}).state === "live") && "TikTok LIVE"].filter(Boolean), n = lookItems().length;
+  return (live.length ? `You're on ${live.join(" and ")}. ` : "") + (n ? (n === 1 ? "One thing needs a look." : `${n} things need a look.`) : "Everything is ready.");
+}
+function renderHome() {
+  const st = state.status;
+  $("ver").textContent = state.version;
+  const tvs = st.tvs_connected || 0, ovs = st.overlays_connected || 0, tl = st.twitch_live || { state: "off" }, tt = st.tiktok || { state: "off" };
+  const TL = { off: "Not connected", starting: "Starting", connecting: "Connecting", live: "Connected", error: "Problem" };
+  const TT = { off: "Off", connecting: "Connecting", live: "Live", waiting: "Not live", error: "Problem" };
+  const card = (pg, k, v, d, cls) => `<a class="card" href="#${pg}" data-page="${pg}"><div class="k">${k}</div><div class="v">${esc(v)}</div><div class="d ${cls || ""}">${esc(d)}</div></a>`;
+  $("homeCards").innerHTML =
+    card("alerts", "TVs", tvs ? `${tvs} connected` : "None connected", !tvs ? "○ Open the TV page on a TV" : st.showing === "logo" ? "● Showing your logo" + (st.queued ? ` · ${st.queued} waiting` : "") : `● Showing: ${st.showing}` + (st.queued ? ` · ${st.queued} waiting` : ""), tvs ? "ok" : "")
+    + card("overlay", "Stream overlay", ovs ? `${ovs} open` : "Not open", ovs ? (st.showing_overlay && st.showing_overlay !== "nothing" ? `● Showing: ${st.showing_overlay}` : "● Empty between alerts") : "○ Add it to OBS or Meld", ovs ? "ok" : "")
+    + card("twitch", "Twitch", tl.state === "live" && tl.account ? "@" + tl.account : TL[tl.state] || tl.state,
+        tl.state === "live" ? "● " + (tl.last_event ? "Last event " + ago(tl.last_event) + (ago(tl.last_event) === "just now" ? "" : " ago") : "Connected") : tl.state === "error" ? "● " + (tl.detail || "Problem") : "○ Connect it on the Twitch page", tl.state === "live" ? "ok" : tl.state === "error" ? "bad" : "")
+    + card("tiktok", "TikTok LIVE", TT[tt.state] || tt.state, tt.state === "live" ? `● ${((st.tiktok_stats || {}).likes || 0).toLocaleString()} likes this live` : tt.state === "waiting" ? "○ Connects when you go live" : tt.state === "error" ? "● " + (tt.detail || "Problem") : "○ Switched off", tt.state === "live" ? "ok" : tt.state === "error" ? "bad" : "");
+  $("homeCards").querySelectorAll("a[data-page]").forEach(a => a.onclick = e => { e.preventDefault(); showPage(a.dataset.page); });
+  const look = lookItems();
+  $("homeLookList").innerHTML = look.map(l => `<div class="lk"><i class="${l.bad ? "bad" : ""}"></i><div><b>${esc(l.title)}</b><span>${esc(l.detail)}</span></div><a class="btn" href="#${l.page}">Open</a></div>`).join("");
+  const VERB = { follow: "followed", sub: "subscribed", resub: "resubscribed", gift: "gifted subs", bits: "cheered", raid: "raided", welcome: "chatted for the first time",
+    streak: "is on a watch streak", modiversary: "has a modiversary", gigantify: "gigantified an emote", shoutout: "got a shoutout", tiktok_gift: "sent a gift", roulette: "won the roulette" };
+  const acts = (st.activity || []).filter(a => VERB[a.kind]);
+  $("homeActList").innerHTML = acts.length ? acts.map(a => {
+    const pic = a.avatar ? `<img class="av" src="${esc(a.avatar)}" alt="">` : `<span class="av">${esc((a.name || "?").slice(0, 1).toUpperCase())}</span>`;
+    const where = a.platform === "tiktok" ? "TikTok" : "Twitch";
+    return `<div class="ac">${pic}<div><b>${esc(a.name)}</b> ${VERB[a.kind]}<span class="hint">${esc([a.detail, where].filter(Boolean).join(" · "))}</span></div><span class="when">${ago(a.at)}</span></div>`;
+  }).join("") : '<p class="hint">Nothing yet since Vibe TV started. Alerts and roulette winners show up here.</p>';
+  const r = st.roulette || {};
+  $("homeRlPhase").textContent = (RL_PHASE[r.phase] || "") + (r.test ? " (test)" : "");
+  $("homeRlCount").textContent = r.phase === "lobby" ? `${r.count} joined` : "";
+  $("homeRlPrize").textContent = "";
+  const rlNav = document.querySelector('.side [data-page="roulette"] em'), on = state.settings.roulette_on;
+  rlNav.className = on ? "on" : ""; rlNav.textContent = on ? (rlLive() ? "● " + (RL_PHASE[r.phase] || "On") : "● On") : "";
+  const wt = document.querySelector('.side [data-page="wrapped"] em');
+  wt.className = st.wrapped ? "dot" + (st.wrapped === "bad" ? " bad" : "") : ""; wt.title = st.wrapped ? "Needs a look" : "";
+  const ttNav = document.querySelector('.side [data-page="tiktok"] em');
+  ttNav.className = tt.state === "live" ? "on" : tt.state === "error" ? "dot bad" : ""; ttNav.textContent = tt.state === "live" ? "● Live" : "";
+  const twNav = document.querySelector('.side [data-page="twitch"] em');
+  twNav.className = tl.state === "error" ? "dot bad" : ""; twNav.textContent = "";
+  if (page === "home") { $("homeLook").hidden = !look.length; $("homeRl").hidden = !rlLive(); $("pdesc").textContent = homeSummary(); }
+}
+function qaRoulette() { showPage("roulette"); setTimeout(() => { $("rlPrize").focus(); jumpTo($("rlPrize").closest("section")); }, 50); }
+function qaMessage(open) { $("qaMsg").hidden = !open; if (open) $("qaMsgText").focus(); }
+function qaSend() {
+  const text = $("qaMsgText").value.trim();
+  if (!text) return $("qaMsgText").focus();
+  $("tMsg").value = text; test("message"); toast("Showing your message"); qaMessage(false); $("qaMsgText").value = "";
+}
+$("qaMsgText").addEventListener("keydown", e => { if (e.key === "Enter") qaSend(); if (e.key === "Escape") qaMessage(false); });
+async function qaCredits() {
+  if (!confirm("Roll the credits now on every open credits page (your stream too)?")) return;
+  const r = await api("/credits/play", { method: "POST" });
+  toast(r.pages ? `Rolling on ${r.pages} credits page${r.pages === 1 ? "" : "s"}` : "No credits page is open. Add it to OBS first (Credits page).");
+}
+
+/* ── search: every heading and setting, Ctrl K ──────────────────────── */
+let INDEX = null, qSel = 0;
+function buildIndex() {
+  INDEX = [];
+  document.querySelectorAll("main > section[data-tab]").forEach(sec => {
+    const pg = sec.dataset.tab.split(" ")[0];
+    if (pg === "home" || !PAGES[pg]) return;
+    const h = sec.querySelector("h2"), head = h ? h.firstChild.textContent.trim() : "";
+    const hint = (sec.querySelector("h2 + .hint") || {}).textContent || "";
+    const ctx = (PAGES[pg][1] + " " + head + " " + hint).toLowerCase();
+    if (head) INDEX.push({ pg, head, label: "", text: ctx, el: sec });
+    sec.querySelectorAll("label.f > span, label.switch > span, h3, .ev h4, .gfxhead b").forEach(sp => {
+      const t = (sp.firstChild && sp.firstChild.textContent || sp.textContent).trim().replace(/\s+/g, " ");
+      if (t && t.length > 2) INDEX.push({ pg, head, label: t, text: (t + " " + (sp.textContent || "")).toLowerCase() + " " + ctx, el: sp.closest("label, h3, .ev, .gfxrow") || sp });
+    });
+  });
+}
+function search(q) {
+  const box = $("qres"), words = q.toLowerCase().split(/\s+/).filter(Boolean)
+    .map(w => w.length > 4 ? w.replace(/(ing|ers|er|es|ed|s)$/, "") : w);     // "timer" finds "time", "voices" finds "voice"
+  if (!words.length) { box.hidden = true; return; }
+  if (!INDEX) buildIndex();
+  const score = it => words.filter(w => (it.label || it.head).toLowerCase().includes(w)).length * 2 + words.filter(w => it.head.toLowerCase().includes(w)).length;
+  const hits = INDEX.filter(it => words.every(w => it.text.includes(w))).map(it => [score(it), it]).sort((a, b) => b[0] - a[0]).map(x => x[1]).slice(0, 9);
+  qSel = 0;
+  box.innerHTML = hits.length ? hits.map((it, i) => `<button type="button" data-i="${i}"${i ? "" : ' class="sel"'}><b>${esc(it.label || it.head)}</b><span>${esc(PAGES[it.pg][1] + (it.label ? " · " + it.head : ""))}</span></button>`).join("")
+    : `<p>Nothing called “${esc(q)}”. Try another word.</p>`;
+  box.hidden = false;
+  box.querySelectorAll("button").forEach(b => b.onmousedown = e => { e.preventDefault(); pick(hits[+b.dataset.i]); });
+  box._hits = hits;
+}
+function pick(it) {
+  if (!it) return;
+  $("q").value = ""; $("qres").hidden = true; $("q").blur();
+  showPage(it.pg);
+  setTimeout(() => { jumpTo(it.el); const f = it.el.querySelector && it.el.querySelector("input, select, textarea"); if (f) f.focus({ preventScroll: true }); }, 60);
+}
+$("q").addEventListener("input", e => search(e.target.value));
+$("q").addEventListener("blur", () => setTimeout(() => { $("qres").hidden = true; }, 120));
+$("q").addEventListener("focus", e => { if (e.target.value) search(e.target.value); });
+$("q").addEventListener("keydown", e => {
+  const box = $("qres"), btns = [...box.querySelectorAll("button")];
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    e.preventDefault(); if (!btns.length) return;
+    qSel = (qSel + (e.key === "ArrowDown" ? 1 : btns.length - 1)) % btns.length;
+    btns.forEach((b, i) => b.classList.toggle("sel", i === qSel)); btns[qSel].scrollIntoView({ block: "nearest" });
+  } else if (e.key === "Enter") { e.preventDefault(); pick((box._hits || [])[qSel]); }
+  else if (e.key === "Escape") { e.target.value = ""; box.hidden = true; e.target.blur(); }
+});
+addEventListener("keydown", e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); $("q").focus(); $("q").select(); } });
+
+if (matchMedia("(max-width: 860px)").matches) $("q").placeholder = "Search settings";
 let firstTab = location.hash.slice(1);
-try { firstTab = firstTab || localStorage.getItem("vibetv.tab") || "alerts"; } catch (e) { firstTab = firstTab || "alerts"; }
-showTab(firstTab);
+try { firstTab = firstTab || localStorage.getItem("vibetv.tab") || "home"; } catch (e) { firstTab = firstTab || "home"; }
+showPage(firstTab);
 
 /* ── TikTok widgets and credits ─────────────────────────────────────── */
 const WIDGETS = [["likes", "Like counter", "about 360 x 240"], ["likers", "Top likers", "about 420 x 560"],

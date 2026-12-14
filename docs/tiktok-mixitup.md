@@ -37,7 +37,7 @@ speech, overlays and so on):
 
 MixItUp only reads Twitch chat (and the other platforms it connects to), so
 it doesn't see `!blue` typed in TikTok chat. Vibe TV does: under **Chat
-commands** on the TikTok tab, **Add a chat command** for each one, with:
+commands** on the MixItUp page, **Add a chat command** for each one, with:
 
 - **the word**: `!blue` (letters, numbers and `_`, any case; people can type
   it in any case too)
@@ -78,7 +78,7 @@ its own browser source or layer. It comes in two styles:
 You can use both at once, like the panel on TikTok and the ribbon on Twitch.
 Make the source bigger if you raise the size.
 
-Settings > TikTok > **Commands overlay**:
+Settings > **Commands overlay**:
 
 - **Your own lines**: one each, like `Follow = Lightshow`. The first has a
   heart and always shows. The panel shows the others under it; on the ribbon

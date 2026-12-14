@@ -24,7 +24,7 @@ show the same winner, and a page that reloads mid-spin catches up.
 | Everyone | `!join` | Joins the lobby |
 | The winner | `!claim` | Claims it (when claiming is on) |
 
-You can change `!roulette` and `!join` on the Roulette tab. The same tab has
+You can change `!roulette` and `!join` on the Roulette page. The same page has
 **Start**, **Spin now**, **+30 seconds**, **Reroll**, **Cancel** and **Test**
 buttons, a box for the prize and how many winners, and the list of winners.
 
@@ -33,13 +33,13 @@ will answer `!roulette`.
 
 ## Who can join
 
-- **Twitch chat**, with Twitch connected on the Setup tab.
+- **Twitch chat**, with Twitch connected on the Twitch page.
 - **When you share chat**, people in the other channel too (on by default).
   They get a small note on the win, "from their chat". Only you and your own
   mods can start, spin or reroll: the other channel's mods can't.
 - **TikTok LIVE chat**, when TikTok LIVE is on. A small mark on each picture
   shows Twitch or TikTok.
-- Not your bots: anyone on the Credits tab's "never" list.
+- Not your bots: anyone on the Credits page's "never" list.
 - **Followers only** (optional): only people who follow you on Twitch, or who
   have followed for at least so many days. TikTok viewers can always join,
   since TikTok doesn't say who follows. If Twitch can't be asked (not
@@ -51,7 +51,7 @@ will answer `!roulette`.
 
 - The reel slows and lands; the winner's picture grows, with a shine, sparks,
   and their name and prize. Ticks as each picture passes and a chime on the
-  win, made by the browser (switch them off on the tab).
+  win, made by the browser (switch them off on the page).
 - **Big crowd:** with 25 players or more the reel goes gold, spins longer and
   the ticks drop to a drum.
 - **Said out loud**, in the Text to speech voice: "Ten seconds left to join!"
@@ -61,7 +61,7 @@ will answer `!roulette`.
 - **The TV** shows WINNER above their picture and Congrats beneath, for 8
   seconds, in turn with your alerts.
 - **Your lights** flash the colour of their picture, using the colour address
-  on the Alerts tab.
+  on the Alerts page.
 - **Your Govee curtain** can show their picture, with Govee Light Controller
   V1.5 or newer (Twitch and TikTok pictures):
   `http://<your PC>:8765/gif/avatar?url={avatar}&seconds=20`
@@ -71,7 +71,7 @@ will answer `!roulette`.
 - **A MixItUp command** of your choice runs on each win, for a chat message
   or anything else, with `$roulettewinner`, `$roulettewinnerlogin`,
   `$rouletteprize`, `$rouletteplatform` (twitch or tiktok), `$roulettenumber`
-  and `$roulettewinners`. It needs MixItUp set up on the TikTok tab.
+  and `$roulettewinners`. It needs MixItUp set up on the MixItUp page.
 
 Test rounds play everything except the MixItUp command, the curtain and the
 winners list.

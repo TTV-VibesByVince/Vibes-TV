@@ -83,7 +83,7 @@ the names stay readable.
 
 ## With Twitch connected
 
-**Settings > Setup > Connect Twitch** ([how](install.md#connect-your-twitch-account-optional))
+**Settings > Twitch > Connect Twitch** ([how](install.md#connect-your-twitch-account-optional))
 makes the credits look after themselves:
 
 - **Mods and VIPs** who chat are added by themselves, from their badges
@@ -148,7 +148,7 @@ October with the Halloween theme.
 - The list is saved on the server, so a restart mid-stream doesn't lose it.
 - Each person is listed once per list, however many times they cheered or
   gifted (the amounts add up).
-- The live preview on the Credits tab shows them with sample names, and
+- The live preview on the Credits page shows them with sample names, and
   follows your changes **before you save**, so you can try backgrounds and
   animations. **Replay preview** starts just the preview again (the credits
   in OBS aren't touched). Untick **Show sample data** to see this stream's

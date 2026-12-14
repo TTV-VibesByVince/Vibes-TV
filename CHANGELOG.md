@@ -6,7 +6,17 @@ working in later ones.
 
 ## 3.0 (in progress)
 
-- **Like moments** (TikTok tab): when one TikTok viewer reaches 100 likes in a
+- **A new look for Settings.** A menu down the side groups every page (On
+  stream, Games & giveaways, Connections, After the show), with dots for what
+  needs a look. **Home** shows what's connected, quick actions (start a
+  roulette, be right back, show a message, roll the credits, flash the
+  lights), anything that needs a look, and recent alerts and winners. Feature
+  pages keep their settings on the left and the live preview beside them, with
+  links to each part. **Search** (Ctrl K) finds any setting and jumps to it.
+  The save bar only shows when something changed, and names what. On a phone,
+  the menu slides in and a tab bar sits at the bottom. Old links (`#setup`,
+  `#tiktok`) still work.
+- **Like moments** (TikTok LIVE page): when one TikTok viewer reaches 100 likes in a
   live (you choose the number), a video plays over the stream overlay with
   their picture and name. Once per viewer per live; several take turns. See
   [TikTok LIVE](docs/tiktok.md#like-moments).

@@ -79,6 +79,7 @@ def srv(monkeypatch):
         gifted=lambda *a: server.gifted(*a),
         streak=lambda *a, **k: server.gift_streak(*a, **k)))
     server.STREAKS.clear()
+    server.ACTIVITY.clear()
     server.MOMENTS.update(task=None, lights_at=0.0)
     server.MOMENTS["queue"].clear()
     server.GIFTS_SEEN.clear()

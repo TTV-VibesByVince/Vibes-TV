@@ -1065,6 +1065,7 @@ class TV:
                                           "avatar": ev.get("avatar") or ""},
                            "recipients": [{"login": r.lower(), "display_name": r} for r in ev.get("recipients") or []]}
             session.record(ev["type"], payload)
+            note_activity(ev["type"], payload)
         asyncio.create_task(later())
 
     async def call_url(self, template, hex_color=""):
@@ -1619,6 +1620,7 @@ async def twitch_event(kind, d):
     elif kind == "gigantify":
         payload["emote"] = {"url": EMOTE_CDN.format(id=d["emote_id"]) if d.get("emote_id") else "", "name": d.get("emote_name", "")}
     session.record(kind, payload)
+    note_activity(kind, payload)
 
 
 rec = wrapped.Recorder(S, CONFIG / "wrapped.db", lambda: credits_ignored(S["credits_ignore"]))
@@ -1769,6 +1771,30 @@ def roulette_event(kind, data):
 
 game = rl_game.Roulette(S, lambda kind, data: roulette_event(kind, data))
 
+# ── recent activity, for the Settings home page (since Vibe TV started) ──
+ACTIVITY = collections.deque(maxlen=20)
+
+
+def note_activity(kind, payload):
+    """An alert that played (or a roulette win): who, what, and a short detail."""
+    try:
+        user = payload.get("user") or {}
+        n = lambda v: f"{int(v or 0):,}"
+        detail = {"sub": lambda: f"Tier {payload.get('tier') or 1}",
+                  "resub": lambda: f"{payload.get('months') or 1} months",
+                  "gift": lambda: f"{n(payload.get('count') or 1)} gifted subs",
+                  "bits": lambda: f"{n(payload.get('amount'))} bits",
+                  "raid": lambda: f"{n(payload.get('viewers'))} raiders",
+                  "streak": lambda: f"{payload.get('count') or ''} streams in a row",
+                  "tiktok_gift": lambda: f"{(payload.get('gift') or {}).get('name', 'a gift')} ×{payload.get('count') or 1}",
+                  "roulette": lambda: payload.get("prize") or "",
+                  }.get(kind, lambda: "")()
+        ACTIVITY.appendleft({"kind": kind, "name": user.get("display_name") or user.get("login") or user.get("name") or "Someone",
+                             "avatar": user.get("avatar") or "", "platform": payload.get("platform") or "twitch",
+                             "detail": detail, "at": int(time.time())})
+    except Exception as e:                      # never in the way of an alert
+        log.warning("activity: %s", e)
+
 
 async def roulette_won(data):
     """What a win sets off: their colour, the voice, the lights, the curtain, the TV, MixItUp."""
@@ -1790,6 +1816,7 @@ async def roulette_won(data):
     ROULETTE_WINNERS.insert(0, {"name": p["name"], "login": p.get("login") or "", "platform": p["platform"], "from": p.get("from") or "",
                                 "avatar": p.get("avatar") or "", "prize": data["prize"], "at": int(time.time())})
     save_winners()
+    note_activity("roulette", {"user": {"display_name": p["name"], "avatar": p.get("avatar") or ""}, "platform": p["platform"], "prize": data["prize"]})
     cmd = S["roulette_command"]
     if cmd and mixit.base():
         mixit.start(cmd, "roulette", {"roulettewinner": p["name"], "roulettewinnerlogin": p.get("login") or p["name"],
@@ -2758,7 +2785,7 @@ async def api_state(request):
                    "tiktok": tiktok.status(), "mixitup": mixit.status(), "wrapped": wrapped_mark(),
                    "roulette": {"phase": game.phase, "count": len(game.players), "test": game.test}, "tts": speaker.status(), "twitch_live": twitch_live.status(),
                    "widgets_connected": tv.count("tiktok"), "credits_connected": tv.count("credits"),
-                   "tiktok_stats": tiktok_stats.snapshot(3), "credits_stats": session.snapshot()["stats"],
+                   "tiktok_stats": tiktok_stats.snapshot(3), "credits_stats": session.snapshot()["stats"], "activity": list(ACTIVITY)[:8],
                    "brb": {"phase": brb.phase, "pages": tv.count("brb"), "name": brb_name(),
                            "trivia_ready": len(brb.bank("trivia")), "polls_ready": len(brb.bank("polls")),
                            "typing_ready": len(brb.bank("typing"))},

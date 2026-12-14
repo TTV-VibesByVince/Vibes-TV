@@ -161,3 +161,13 @@ async def test_lights_follow_the_card(srv, client, tv, aiohttp_server):
     await tv.next("logo")
     await asyncio.sleep(0.2)
     assert calls == ["/color/123456", "/default"]
+
+
+async def test_home_lists_recent_activity(client, srv):
+    srv.note_activity("follow", {"user": {"login": "ann", "display_name": "Ann", "avatar": ""}})
+    srv.note_activity("tiktok_gift", {"user": {"display_name": "Bo"}, "platform": "tiktok", "gift": {"name": "Rose"}, "count": 5})
+    srv.note_activity("bits", {"user": {"display_name": "Cy"}, "amount": 1500})
+    srv.note_activity("roulette", "not a payload")                                  # never in the way
+    acts = (await (await client.get("/api/state")).json())["status"]["activity"]
+    assert [(a["kind"], a["name"], a["platform"], a["detail"]) for a in acts] == [
+        ("bits", "Cy", "twitch", "1,500 bits"), ("tiktok_gift", "Bo", "tiktok", "Rose ×5"), ("follow", "Ann", "twitch", "")]

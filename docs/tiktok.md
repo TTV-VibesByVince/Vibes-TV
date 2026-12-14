@@ -61,7 +61,7 @@ Follows and subscriptions use the follow and sub settings.
 
 Four see-through widgets, each its own Browser Source, with profile
 pictures. They update live and start over when a new TikTok live begins
-(or with **Settings > TikTok > Reset counts**, or `/tiktok/reset`).
+(or with **Settings > TikTok LIVE > Reset counts**, or `/tiktok/reset`).
 
 | Address | Widget | OBS source size |
 | --- | --- | --- |
@@ -104,7 +104,7 @@ Each viewer gets it once per live. Switch it on in Settings > **TikTok** >
 ## Gift effects
 
 Every TikTok gift can set off an effect on the stream overlay, on top of its
-alert. Switch it on in **Settings → TikTok → Gift effects**.
+alert. Switch it on in **Settings → TikTok LIVE → Gift effects**.
 
 **By coins.** Gifts fall into four sizes, by the total coins of the combo (a
 Rose sent 50 times in a row is one 50-coin gift, and plays once):
