@@ -101,6 +101,41 @@ Each viewer gets it once per live. Switch it on in Settings > **TikTok** >
   rather than exactly 100. The card always says the number you set.
 - **Test it** plays one for a made-up viewer.
 
+## Gift effects
+
+Every TikTok gift can set off an effect on the stream overlay, on top of its
+alert. Switch it on in **Settings → TikTok → Gift effects**.
+
+**By coins.** Gifts fall into four sizes, by the total coins of the combo (a
+Rose sent 50 times in a row is one 50-coin gift, and plays once):
+
+| Size | Coins | Out of the box |
+|---|---|---|
+| Small | 1–99 | Hearts float up the sides |
+| Medium | 100–999 | Confetti |
+| Big | 1,000–9,999 | The gift's own picture rains down |
+| Legendary | 10,000+ | The gift rains down, and the lights flash |
+
+**Favourites.** Give any gift its own effect: pick it from the list (every gift
+your viewers have sent is there, with its picture and coins) or type its name.
+A favourite wins over its size.
+
+Each effect can be:
+
+- **Nothing**, **Hearts**, **Confetti** or **The gift rains down**
+- **A video** from the media folder (or upload one there and then). Videos
+  with a green screen have it taken out, like the like moments. Videos play
+  one at a time, and never get skipped, since someone paid for them.
+
+And for any of them:
+
+- **Lights**: the lights flash the gift's colour for 3 seconds. They never cut
+  into an alert on the TVs, and don't flicker more often than every 4 seconds.
+- **TVs too**: the effect also plays on the TV page, over whatever's showing.
+
+Each row has a **Test** button (save first). Tests play even with gift effects
+switched off.
+
 ## Test it
 
 The **Follow**, **Subscription**, **Small gift** and **Big gift** buttons

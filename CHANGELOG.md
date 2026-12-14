@@ -10,6 +10,11 @@ working in later ones.
   live (you choose the number), a video plays over the stream overlay with
   their picture and name. Once per viewer per live; several take turns. See
   [TikTok LIVE](docs/tiktok.md#like-moments).
+- **Gift effects:** each TikTok gift sets off an effect on the overlay by
+  its combo's coins (small, medium, big, legendary): hearts, confetti, the
+  gift's own picture raining down, or your own video (green screen keyed
+  out). Favourite gifts get their own effect, picked from every gift your
+  viewers have sent. Optional lights and TVs, and a Test button on each.
 - **TikTok chat plays the BRB games:** trivia, this-or-that, typing, the
   vote, `!guess` and every arcade game, with a TikTok ring on their picture.
   Timed rounds run 4 seconds longer while TikTok LIVE is on, since its chat

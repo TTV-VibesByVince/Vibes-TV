@@ -39,6 +39,13 @@
   input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
   .mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 13px; }
   .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
+  .gfx { display: flex; flex-direction: column; gap: 8px; }
+  .gfxrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 10px 12px; border-radius: 12px; background: var(--card2); border: 1px solid var(--line); }
+  .gfxhead { flex: 1 1 220px; display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .gfxhead input { flex: 1; min-width: 0; }
+  .gfxrow select { width: auto; max-width: 220px; }
+  .gfxck { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; white-space: nowrap; }
+  .gfxpic { width: 32px; height: 32px; border-radius: 8px; object-fit: contain; background: #0d0b14; flex: none; }
   .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   .row > input { flex: 1; min-width: 0; }
   button, .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 9px 15px; border-radius: 10px; border: 1px solid var(--line);
@@ -479,6 +486,24 @@
   </section>
 
   <section class="wide" data-tab="tiktok">
+    <h2>Gift effects <span class="chip" id="gfxChip"><i></i><span>Off</span></span></h2>
+    <p class="hint">What each TikTok gift sets off on your stream overlay, on top of its alert. A combo (Rose ×50) plays once, by its total coins. Favourites give one gift its own effect.</p>
+    <label class="switch"><span>Play gift effects</span><input type="checkbox" data-k="tiktok_gift_fx_on"></label>
+    <div class="grid2">
+      <label class="f"><span>Where videos play</span><select data-k="tiktok_gift_fx_place"><option value="left">Left</option><option value="center">Middle</option><option value="right">Right</option></select></label>
+      <label class="f"><span>Video volume <b id="gfxVolOut"></b></span><input type="range" data-k="tiktok_gift_fx_volume" min="0" max="1" step="0.05" oninput="$('gfxVolOut').textContent = Math.round(this.value * 100) + '%'"></label>
+    </div>
+    <h3 style="margin:14px 0 6px">By coins</h3>
+    <div id="gfxTiers" class="gfx"></div>
+    <h3 style="margin:18px 0 6px">Favourites</h3>
+    <p class="hint">Gifts your viewers have sent are in the list, with their pictures. You can also type a gift's name.</p>
+    <div id="gfxFavs" class="gfx"></div>
+    <datalist id="gfxGiftNames"></datalist>
+    <div class="row" style="margin-top:8px"><button onclick="gfxAddFav()">Add a favourite</button><span class="hint" id="gfxRes">Save first, then test. Tests play even with the switch off.</span></div>
+    <input type="file" id="gfxFile" accept="video/mp4,video/webm,video/quicktime,.mov,.m4v" hidden>
+  </section>
+
+  <section class="wide" data-tab="tiktok">
     <h2>TikTok LIVE <span class="chip" id="ttChip"><i></i><span>Off</span></span></h2>
     <p class="hint">Optional. Shows follows, subscriptions and gifts from your own TikTok LIVE, with the same cards, queues and routing.
       It uses <a href="https://github.com/isaackogan/TikTokLive" target="_blank" rel="noopener">TikTokLive</a>, an unofficial open source library
@@ -824,7 +849,7 @@ async function load() {
     else el.value = s[k] ?? "";
   });
   dirty = false; setRes($("saveRes"), null, "");
-  renderStatus(); renderMedia(); renderUrls(); renderThemes(); renderSched(s.theme_schedule || []); renderEvents(); renderRoutes(); renderCredits(); renderSources(); renderReqs(); speedLabel(); renderBrb(); renderVibesmas(); renderLikeMoments(); renderRoulette(); if (location.hash === "#wrapped") loadWrapped(); delete $("mxChat").dataset.live; renderMixItUp();
+  renderStatus(); renderMedia(); renderUrls(); renderThemes(); renderSched(s.theme_schedule || []); renderEvents(); renderRoutes(); renderCredits(); renderSources(); renderReqs(); speedLabel(); renderBrb(); renderVibesmas(); renderLikeMoments(); renderGiftFx(); renderRoulette(); if (location.hash === "#wrapped") loadWrapped(); delete $("mxChat").dataset.live; renderMixItUp();
   loadVoices(s.tts_voice);
   if (s.mixitup_url) loadMixItUp(false);
 }
@@ -1141,7 +1166,7 @@ function collect() {
   document.querySelectorAll("[data-k]").forEach(el => {
     out[el.dataset.k] = el.type === "checkbox" ? el.checked : el.value;
   });
-  return { ...out, ...collectEvents(), theme_schedule: collectSched(), routes: collectRoutes(), overlay_sizes: collectSizes(), credits_sections: collectCredits(), credits_effects: collectEffects(), alert_sources: collectSources(), brb_games: collectBrbGames(), tiktok_commands: collectTikTokCommands(), tiktok_chat_commands: collectChatCommands(), roulette_command: $("rlCommand").value, vibesmas_hype_video: $("vxVideo").value, vibesmas_hype_overlay_video: $("vxOvVideo").value, tiktok_like_moment_video: $("lmVideo").value };
+  return { ...out, ...collectEvents(), theme_schedule: collectSched(), routes: collectRoutes(), overlay_sizes: collectSizes(), credits_sections: collectCredits(), credits_effects: collectEffects(), alert_sources: collectSources(), brb_games: collectBrbGames(), tiktok_commands: collectTikTokCommands(), tiktok_chat_commands: collectChatCommands(), roulette_command: $("rlCommand").value, vibesmas_hype_video: $("vxVideo").value, vibesmas_hype_overlay_video: $("vxOvVideo").value, tiktok_like_moment_video: $("lmVideo").value, tiktok_gift_fx: gfx };
 }
 
 async function save() {
@@ -1175,7 +1200,8 @@ function upload(file, forHype) {      // forHype: the id of the hype video picke
       const r = JSON.parse(x.responseText);
       toast("Uploaded " + r.name);
       await refresh(true);
-      if (forHype) { $(forHype).dataset.picked = r.name; $(forHype).value = r.name; markDirty(); toast(`Uploaded ${r.name}. Save to use it for hype trains.`); }
+      if (typeof forHype === "function") { forHype(r.name); markDirty(); toast(`Uploaded ${r.name}. Save to use it.`); }
+      else if (forHype) { $(forHype).dataset.picked = r.name; $(forHype).value = r.name; markDirty(); toast(`Uploaded ${r.name}. Save to use it.`); }
       else if (confirm(`Use ${r.name} as the logo now?`)) useLogo(r.name);
     } else toast(x.responseText || "Upload failed");
   };
@@ -1625,6 +1651,68 @@ const BRB_GAME_NAMES = { guess: ["Guess when I'm back", "Runs the whole time you
   pinata: ["Piñata", "!whack till it breaks"], sumo: ["Sumo arena", "!join, then !bump, last one in the ring wins"], tower: ["Tower stack", "!stack blocks, don't topple it"] };
 const BRB_PHASE = { idle: "Not running", away: "Running", back: "Showing welcome back" };
 /* ── Vibesmas ─────────────────────────────────────────────────────── */
+/* ── gift effects: four tiers by coins, and favourites ─────────────── */
+let gfx = { tiers: {}, favs: [] };
+const GFX_NAMES = { small: "Small", medium: "Medium", big: "Big", legendary: "Legendary" };
+const GFX_FX = [["none", "Nothing"], ["hearts", "Hearts float up"], ["confetti", "Confetti"], ["rain", "The gift rains down"], ["video", "A video"]];
+function gfxRange(i) {
+  const t = state.gift_tiers, next = t[i + 1];
+  return next ? `${t[i].from.toLocaleString()}–${(next.from - 1).toLocaleString()} coins` : `${t[i].from.toLocaleString()}+ coins`;
+}
+function gfxRow(e, head, where) {
+  const vids = state.media.filter(f => f.kind === "video");
+  const opt = (v, t, on) => `<option value="${esc(v)}"${on ? " selected" : ""}>${esc(t)}</option>`;
+  return `<div class="gfxrow" data-where="${where}">
+    <div class="gfxhead">${head}</div>
+    <select data-f="fx" aria-label="Effect">${GFX_FX.map(([v, t]) => opt(v, t, e.fx === v)).join("")}</select>
+    ${e.fx === "video" ? `<select data-f="video" aria-label="Video">${opt("", "Pick a video", !e.video)}${vids.map(f => opt(f.name, f.name, f.name === e.video)).join("")}</select>
+      <button data-up>Upload</button>
+      <label class="gfxck"><input type="checkbox" data-f="key"${e.key !== false ? " checked" : ""}> Green screen</label>` : ""}
+    <label class="gfxck"><input type="checkbox" data-f="lights"${e.lights ? " checked" : ""}> Lights</label>
+    <label class="gfxck"><input type="checkbox" data-f="tv"${e.tv ? " checked" : ""}> TVs too</label>
+    <button data-test>Test</button>${where.startsWith("fav") ? `<button class="danger" data-del aria-label="Remove">✕</button>` : ""}
+  </div>`;
+}
+function gfxTarget(where) { return where.startsWith("fav") ? gfx.favs[+where.slice(3)] : gfx.tiers[where]; }
+function renderGiftFx(fromState) {
+  if (fromState !== false) gfx = JSON.parse(JSON.stringify(state.gift_fx || { tiers: {}, favs: [] }));
+  const seen = state.gifts_seen || [];
+  $("gfxGiftNames").innerHTML = seen.map(g => `<option value="${esc(g.name)}">${g.coins} coins</option>`).join("");
+  $("gfxTiers").innerHTML = state.gift_tiers.map((t, i) => gfxRow(gfx.tiers[t.name] || { fx: "none" }, `<b>${GFX_NAMES[t.name]}</b> <span class="hint">${gfxRange(i)}</span>`, t.name)).join("");
+  $("gfxFavs").innerHTML = gfx.favs.length ? gfx.favs.map((f, i) => {
+    const g = seen.find(x => x.name.toLowerCase() === (f.gift || "").toLowerCase());
+    const pic = g && g.image ? `<img src="${esc(g.image)}" alt="" class="gfxpic">` : `<span class="gfxpic"></span>`;
+    return gfxRow(f, `${pic}<input type="text" data-f="gift" list="gfxGiftNames" value="${esc(f.gift)}" placeholder="Gift name, like Galaxy" aria-label="Gift">${g ? `<span class="hint">${g.coins.toLocaleString()} coins</span>` : ""}`, "fav" + i);
+  }).join("") : '<p class="hint">None yet.</p>';
+  document.querySelectorAll(".gfxrow").forEach(row => {
+    const e = gfxTarget(row.dataset.where);
+    row.querySelectorAll("[data-f]").forEach(el => el.addEventListener("change", () => {
+      e[el.dataset.f] = el.type === "checkbox" ? el.checked : el.value.trim();
+      markDirty();
+      if (el.dataset.f === "fx" || el.dataset.f === "gift") renderGiftFx(false);
+    }));
+    const up = row.querySelector("[data-up]");
+    if (up) up.onclick = () => { const f = $("gfxFile"); f.onchange = ev => { upload(ev.target.files[0], name => { e.video = name; renderGiftFx(false); }); f.value = ""; }; f.click(); };
+    row.querySelector("[data-test]").onclick = () => gfxTest(row.dataset.where);
+    const del = row.querySelector("[data-del]");
+    if (del) del.onclick = () => { gfx.favs.splice(+row.dataset.where.slice(3), 1); markDirty(); renderGiftFx(false); };
+  });
+  $("gfxVolOut").textContent = Math.round((state.settings.tiktok_gift_fx_volume ?? .6) * 100) + "%";
+  const on = state.settings.tiktok_gift_fx_on;
+  $("gfxChip").className = "chip" + (on ? " ok" : "");
+  $("gfxChip").querySelector("span").textContent = on ? `On · ${gfx.favs.length} favourite${gfx.favs.length === 1 ? "" : "s"}` : "Off";
+}
+function gfxAddFav() {
+  if (gfx.favs.length >= 40) return toast("40 favourites at most");
+  gfx.favs.push({ gift: "", fx: "video", video: "", key: true, lights: false, tv: false });
+  markDirty(); renderGiftFx(false);
+}
+async function gfxTest(where) {
+  if (dirty) return toast("Save settings first");
+  const q = where.startsWith("fav") ? "gift=" + encodeURIComponent(gfx.favs[+where.slice(3)].gift) : "tier=" + where;
+  const r = await api(`/api/test/tiktok?kind=gift_fx&${q}`, { method: "POST" });
+  setRes($("gfxRes"), r.ok, r.result);
+}
 function renderLikeMoments() {
   const vids = state.media.filter(f => f.kind === "video"), sel = $("lmVideo"), want = sel.dataset.picked ?? state.settings.tiktok_like_moment_video ?? "";
   sel.innerHTML = '<option value="">None</option>' + vids.map(f => `<option value="${esc(f.name)}">${esc(f.name)}</option>`).join("");

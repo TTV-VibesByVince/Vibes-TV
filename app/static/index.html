@@ -507,6 +507,7 @@
 <script src="/static/shared.js"></script>
 <script src="/static/vibesmas.js"></script>
 <script src="/static/roulette.js"></script>
+<script src="/static/moments.js"></script>
 <script>
 const logo = $("logo"), logoImg = $("logoimg"), clip = $("clip"), shade = $("shade");
 const EMBED = Q.get("embed") === "overlay";      // inside the stream overlay, for full-screen alerts
@@ -1244,6 +1245,7 @@ function onServer(ev) {
   else if (ev.type === "brb_show") showBrb(ev.on);
   else if (ev.type === "hype_video") playHypeVideo(ev);
   else if (ev.type === "roulette_win") { clearTimers(); stopFx(); hideAll(); Roulette.tv(document.body, ev); }
+  else if (ev.type === "gift_fx") Moments.gift(document.body, ev, { muted: typeof PREVIEW !== "undefined" && PREVIEW });   // a TikTok gift's effect, over whatever's showing
 }
 
 function showBrb(on) {

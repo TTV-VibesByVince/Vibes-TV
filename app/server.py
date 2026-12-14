@@ -83,7 +83,16 @@ HEX_RE = re.compile(r"^[0-9a-fA-F]{6}$")
 VIDEO_EXT = {".mp4", ".webm", ".mov", ".m4v"}
 LIKE_PLACES = ("left", "center", "right")
 LIKE_QUEUE_MAX = 5           # like moments waiting their turn; more than that at once are skipped
-LIKE_GAP = 0.6               # seconds between two like moments
+LIKE_GAP = 0.6               # seconds between two moments (like moments, gift videos)
+GIFT_TIERS = (("small", 1), ("medium", 100), ("big", 1000), ("legendary", 10000))     # by the combo's total coins
+GIFT_FX = ("none", "hearts", "confetti", "rain", "video")
+GIFT_FX_DEFAULT = {"small": {"fx": "hearts"}, "medium": {"fx": "confetti"}, "big": {"fx": "rain"},
+                   "legendary": {"fx": "rain", "lights": True}}
+GIFT_FAVS_MAX = 40
+GIFT_VIDEOS_MAX = 30        # gift videos waiting (never skipped below this: someone paid for them)
+GIFT_LIGHTS_GAP = 4.0       # seconds: the lights don't flicker through a flood of gifts
+GIFT_LIGHTS_SECONDS = 3.0
+GIFTS_SEEN_MAX = 400
 IMAGE_EXT = {".png", ".jpg", ".jpeg", ".gif", ".webp"}
 MAX_UPLOAD = 1024 * 1024 * 1024  # 1 GB
 
@@ -200,6 +209,11 @@ SCHEMA = {
     "tiktok_like_moment_volume": (float, 0.6),
     "tiktok_like_moment_place": (str, "center"),  # left | center | right
     "tiktok_like_moment_name": (bool, True),      # their picture and name on top
+    # Gift effects (3.0): what each TikTok gift sets off, by coins, with favourites on top
+    "tiktok_gift_fx_on":    (bool,  False),
+    "tiktok_gift_fx":       (dict,  {}),          # {"tiers": {small|medium|big|legendary: effect}, "favs": [{"gift", ...effect}]}
+    "tiktok_gift_fx_volume": (float, 0.6),
+    "tiktok_gift_fx_place": (str,   "center"),    # where videos play: left | center | right
     # End credits (/credits)
     "credits_title":        (str,   "Thanks for watching!"),
     "credits_end":          (str,   "See you next stream!"),
@@ -275,7 +289,7 @@ LIMITS = {"card_seconds": (2, 60), "raid_seconds": (4, 60),
           "tts_rate": (-50, 100), "tts_volume": (0, 1), "tts_max_chars": (20, 300), "tts_cooldown": (0, 600),
           "tiktok_widget_count": (1, 10), "tiktok_widget_scale": (0.5, 2), "tiktok_widget_opacity": (0.2, 1),
           "tiktok_like_goal": (0, 1000000000), "credits_speed": (0.3, 3),
-          "tiktok_like_moment_at": (10, 1000000), "tiktok_like_moment_volume": (0, 1),
+          "tiktok_like_moment_at": (10, 1000000), "tiktok_like_moment_volume": (0, 1), "tiktok_gift_fx_volume": (0, 1),
           "brb_minutes": (1, 120), "brb_paint_minutes": (1, 10), "brb_arcade_minutes": (1, 10), "brb_poll_seconds": (15, 60), "brb_recap_seconds": (10, 300),
           "vibesmas_hype_volume": (0, 1)}
 TIER_EXTRA_SECONDS = {2: 2.0, 3: 4.0}   # bigger subs stay up a little longer
@@ -464,6 +478,8 @@ def _check_dict(key, val):
             if k in mixitup.KINDS and v and not (isinstance(v, str) and mixitup.ID_RE.match(v)):
                 return None, f"tiktok_commands.{k}: a MixItUp command id"
         return {k: v for k, v in val.items() if k in mixitup.KINDS and v}, None
+    if key == "tiktok_gift_fx":
+        return clean_gift_fx(val)
     if key == "brb_games":
         if not isinstance(val, dict):
             return None, "brb_games: must be an object"
@@ -596,8 +612,8 @@ class Settings:
             if key == "vibesmas_direction" and val not in ("ltr", "rtl"):
                 errors.append("vibesmas_direction: ltr or rtl")
                 continue
-            if key == "tiktok_like_moment_place" and val not in LIKE_PLACES:
-                errors.append("tiktok_like_moment_place: left, center or right")
+            if key in ("tiktok_like_moment_place", "tiktok_gift_fx_place") and val not in LIKE_PLACES:
+                errors.append(f"{key}: left, center or right")
                 continue
             if key in ("vibesmas_hype_video", "vibesmas_hype_overlay_video", "tiktok_like_moment_video") and val and                     not (media_path(val) and Path(val).suffix.lower() in VIDEO_EXT):
                 errors.append(f"{key}: pick a video from the media folder")
@@ -1684,7 +1700,8 @@ tiktok = TikTokWatcher(S, lambda ev: tv.dispatch(ev, limit=True),
                        chat=lambda who, text: tiktok_chat(who, text),
                        stats=tiktok_stats, command=lambda *a, **k: mixit.trigger(*a, **k),
                        record=lambda *a, **k: rec.record("tiktok", *a, **k),
-                       liked=lambda who, before, after: liked(who, before, after))
+                       liked=lambda who, before, after: liked(who, before, after),
+                       gifted=lambda *a: gifted(*a))
 mixit.on_run = lambda kind: rec.record("command_ran", kind)
 
 
@@ -1882,16 +1899,21 @@ def tiktok_chat(who, text):
     return speaker.say(text, who["display"], source="tiktok")
 
 
-# ── like moments (3.0): a TikTok viewer reaches so many likes in a live ──
-LIKES = {"queue": collections.deque(), "task": None}
+# ── like moments and gift effects (3.0): videos and bursts over the stream ──
+MOMENTS = {"queue": collections.deque(), "task": None, "lights_at": 0.0}
+GIFTS_SEEN_FILE = CONFIG / "tiktok_gifts.json"
+
+
+def media_video(name, longest=20.0):
+    """A video in media/ by name, if it's there: its address and length."""
+    p = media_path(name)
+    if not p or p.suffix.lower() not in VIDEO_EXT:
+        return None
+    return {"src": f"/media/{p.name}", "seconds": min(longest, vibesmas.video_seconds(p) or 8.0)}
 
 
 def like_video():
-    """The chosen like-moment video, if it's on disk: its address and length."""
-    p = media_path(S["tiktok_like_moment_video"])
-    if not p or p.suffix.lower() not in VIDEO_EXT:
-        return None
-    return {"src": f"/media/{p.name}", "seconds": min(20.0, vibesmas.video_seconds(p) or 8.0)}
+    return media_video(S["tiktok_like_moment_video"])
 
 
 def liked(who, before, after):
@@ -1907,28 +1929,163 @@ def like_moment(person, test=False):
     video = like_video()
     if not video:
         return "pick a video first"
-    q = LIKES["queue"]
-    if len(q) >= LIKE_QUEUE_MAX:
-        log.info("tiktok: like moment for %s skipped, %d already waiting", person["name"], len(q))
+    waiting = sum(1 for m in MOMENTS["queue"] if m["skippable"])
+    if waiting >= LIKE_QUEUE_MAX:
+        log.info("tiktok: like moment for %s skipped, %d already waiting", person["name"], waiting)
         return "too many waiting"
-    q.append({**person, "test": test})
-    if not LIKES["task"] or LIKES["task"].done():
-        LIKES["task"] = later(play_like_moments())
+    msg = {"type": "like_moment", "video": {**video, "volume": S["tiktok_like_moment_volume"]},
+           "key": S["tiktok_like_moment_key"], "place": S["tiktok_like_moment_place"],
+           "name": S["tiktok_like_moment_name"], "person": {**person, "test": test}}
+    return queue_moment(msg, ["overlay"], video["seconds"], skippable=True)
+
+
+def queue_moment(msg, screens, seconds, skippable=False):
+    """Videos take turns (they'd cover each other). Returns why not, or None."""
+    q = MOMENTS["queue"]
+    if not skippable and sum(1 for m in q if not m["skippable"]) >= GIFT_VIDEOS_MAX:
+        log.warning("tiktok: %d gift videos already waiting, skipping one", GIFT_VIDEOS_MAX)
+        return "too many waiting"
+    q.append({"msg": msg, "screens": screens, "seconds": seconds, "skippable": skippable})
+    if not MOMENTS["task"] or MOMENTS["task"].done():
+        MOMENTS["task"] = later(play_moments())
     return None
 
 
-async def play_like_moments():
-    """One at a time, on the stream overlay. They don't wait for alerts, and alerts don't wait for them."""
-    q = LIKES["queue"]
+async def play_moments():
+    """One at a time. They don't wait for alerts, and alerts don't wait for them."""
+    q = MOMENTS["queue"]
     while q:
-        person, video = q.popleft(), like_video()
+        m = q.popleft()
+        for screen in m["screens"]:
+            await tv.broadcast(m["msg"], screen)
+        await asyncio.sleep(m["seconds"] + LIKE_GAP)
+
+
+# gift effects
+def clean_effect(e, where):
+    """One effect from the settings page. Returns (effect, error)."""
+    if not isinstance(e, dict):
+        return None, f"{where}: must be an object"
+    fx = str(e.get("fx") or "none")
+    if fx not in GIFT_FX:
+        return None, f"{where}: effect must be one of " + ", ".join(GIFT_FX)
+    video = str(e.get("video") or "").strip()
+    if fx == "video" and not media_video(video):
+        return None, f"{where}: pick a video from the media folder"
+    return {"fx": fx, "video": video if fx == "video" else "", "key": e.get("key") is not False,
+            "lights": e.get("lights") is True, "tv": e.get("tv") is True}, None
+
+
+def clean_gift_fx(val):
+    if not isinstance(val, dict):
+        return None, "tiktok_gift_fx: must be an object"
+    tiers, favs = {}, []
+    for name, _ in GIFT_TIERS:
+        e, err = clean_effect((val.get("tiers") or {}).get(name, GIFT_FX_DEFAULT[name]), f"tiktok_gift_fx: {name} gifts")
+        if err:
+            return None, err
+        tiers[name] = e
+    seen = set()
+    for f in (val.get("favs") or [])[:GIFT_FAVS_MAX]:
+        gift = " ".join(str((f or {}).get("gift") or "").split())[:40] if isinstance(f, dict) else ""
+        if not gift or gift.lower() in seen:
+            continue
+        e, err = clean_effect(f, f"tiktok_gift_fx: {gift}")
+        if err:
+            return None, err
+        seen.add(gift.lower())
+        favs.append({"gift": gift, **e})
+    return {"tiers": tiers, "favs": favs}, None
+
+
+def gift_fx_settings():
+    """The saved tiers and favourites, with the defaults for anything never saved."""
+    saved = S["tiktok_gift_fx"] or {}
+    tiers = {name: {"fx": "none", "video": "", "key": True, "lights": False, "tv": False,
+                    **GIFT_FX_DEFAULT[name], **(saved.get("tiers") or {}).get(name, {})} for name, _ in GIFT_TIERS}
+    return {"tiers": tiers, "favs": saved.get("favs") or []}
+
+
+def gift_tier(coins):
+    return next(name for name, low in reversed(GIFT_TIERS) if coins >= low or name == "small")
+
+
+def gift_effect(name, coins):
+    """(where it came from, effect) for a gift: its favourite, else its tier."""
+    fx = gift_fx_settings()
+    fav = next((f for f in fx["favs"] if f["gift"].lower() == str(name).lower()), None)
+    return (fav["gift"], fav) if fav else (gift_tier(coins), fx["tiers"][gift_tier(coins)])
+
+
+def load_gifts_seen():
+    try:
+        return json.loads(GIFTS_SEEN_FILE.read_text("utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+GIFTS_SEEN = load_gifts_seen()
+
+
+def remember_gift(name, image, coins_each):
+    """Every gift your viewers send, for the favourites list (its picture and coins)."""
+    name = str(name or "")[:40]
+    if not name or name == "Gift":
+        return
+    was = GIFTS_SEEN.get(name)
+    now = {"image": image or (was or {}).get("image", ""), "coins": int(coins_each or 0)}
+    if was == now or (not was and len(GIFTS_SEEN) >= GIFTS_SEEN_MAX):
+        return
+    GIFTS_SEEN[name] = now
+    try:
+        tmp = GIFTS_SEEN_FILE.with_suffix(".tmp")
+        tmp.write_text(json.dumps(GIFTS_SEEN), "utf-8")
+        os.replace(tmp, GIFTS_SEEN_FILE)
+    except OSError as e:
+        log.warning("couldn't save the TikTok gift list: %s", e)
+
+
+def gifted(who, name, image, coins_each, count, test=False):
+    """A TikTok gift (a combo arrives once, with its count). Returns (ok, what it set off or why not)."""
+    if not test:
+        remember_gift(name, image, coins_each)
+    if not S["tiktok_gift_fx_on"] and not test:
+        return False, "gift effects are off"
+    coins = max(0, int(coins_each or 0)) * max(1, int(count or 1))
+    source, e = gift_effect(name, coins)
+    if e["fx"] == "none" and not e["lights"]:
+        return False, f"{source}: no effect"
+    screens = ["overlay"] + (["tv"] if e["tv"] else [])
+    if e["lights"]:
+        later(gift_lights(image))
+    if e["fx"] == "video":
+        video = media_video(e["video"])
         if not video:
-            q.clear()
-            return
-        await tv.broadcast({"type": "like_moment", "video": {**video, "volume": S["tiktok_like_moment_volume"]},
-                            "key": S["tiktok_like_moment_key"], "place": S["tiktok_like_moment_place"],
-                            "name": S["tiktok_like_moment_name"], "person": person}, "overlay")
-        await asyncio.sleep(video["seconds"] + LIKE_GAP)
+            return False, f"{source}: its video is missing"
+        msg = {"type": "gift_fx", "fx": "video", "video": {**video, "volume": S["tiktok_gift_fx_volume"]},
+               "key": e["key"], "place": S["tiktok_gift_fx_place"], "gift": {"name": name, "image": image}, "count": count}
+        why = queue_moment(msg, screens, video["seconds"])
+        return (False, why) if why else (True, f"{source}: video")
+    if e["fx"] != "none":
+        msg = {"type": "gift_fx", "fx": e["fx"], "gift": {"name": name, "image": image}, "count": count, "coins": coins}
+        for screen in screens:
+            later(tv.broadcast(msg, screen))
+    return True, f"{source}: {e['fx']}" + (" + lights" if e["lights"] else "")
+
+
+async def gift_lights(image):
+    """The lights in the gift's colour for a few seconds (not more often than every few seconds).
+    An alert on the TVs has the lights while it shows: this never cuts in or resets them."""
+    if not S["govee_color_url"] or tv.current or time.monotonic() - MOMENTS["lights_at"] < GIFT_LIGHTS_GAP:
+        return
+    MOMENTS["lights_at"] = time.monotonic()
+    color = await tv.avatar_color(image) or "fe2c55"
+    if tv.current:
+        return
+    await tv.govee(color)
+    await asyncio.sleep(GIFT_LIGHTS_SECONDS)
+    if not tv.current:
+        await tv.govee(None)
 
 
 TEST_NAMES = ["PixelPanda", "DanceQueen", "NightOwlTV", "LuckyLuna", "SunnyVibes", "TacoTues", "MoonWalker", "CoolCat", "StarDust",
@@ -2576,6 +2733,8 @@ async def api_state(request):
         "size_events": SIZE_EVENTS,
         "credit_sections": CREDIT_SECTIONS,
         "brb_games": ["guess"] + BRB_GAMES,
+        "gift_fx": gift_fx_settings(), "gift_tiers": [{"name": n, "from": low} for n, low in GIFT_TIERS],
+        "gifts_seen": sorted(({"name": k, **v} for k, v in GIFTS_SEEN.items()), key=lambda g: (g["coins"], g["name"].lower())),
         "brb_defaults": {"brb_trivia": DEFAULT_TRIVIA, "brb_polls": DEFAULT_POLLS, "brb_typing": DEFAULT_TYPING},
         "credit_effects": CREDIT_EFFECTS,
         "source_events": SOURCE_EVENTS,
@@ -2734,6 +2893,17 @@ async def api_test_tiktok(request):
     Test gifts and likes add to the real widget counts (Reset clears them).
     Like the real thing, it also runs the MixItUp command chosen for it."""
     kind = request.query.get("kind", "gift")
+    if kind == "gift_fx":
+        gift = request.query.get("gift", "")[:40]
+        tier = request.query.get("tier", "small")
+        if gift:
+            seen = GIFTS_SEEN.get(gift, {})
+            image, each = seen.get("image", ""), seen.get("coins", 1)
+        else:
+            each = dict(GIFT_TIERS).get(tier, 1)
+            image = ""
+        ok, result = gifted({"user": "tiktok_tester", "display": "TikTok Tester", "avatar": ""}, gift or "Test gift", image, each, 1, test=True)
+        return web.json_response({"ok": ok, "result": result})
     if kind == "like_moment":
         name = random.choice(TIKTOK_TEST_LIKERS)
         why = like_moment({"name": name, "avatar": "", "likes": int(S["tiktok_like_moment_at"])}, test=True)

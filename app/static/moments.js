@@ -6,7 +6,11 @@
      green-screen pack works with no editing. Returns { el, stop }.
    Moments.like(host, ev, { muted, lite })
      a like moment: ev = { video: {src, seconds, volume}, key, place: left|center|right,
-     name: show their name?, person: {name, avatar, likes} }. */
+     name: show their name?, person: {name, avatar, likes} }.
+   Moments.gift(host, ev, { muted, lite })
+     a gift effect: ev = { fx: hearts|confetti|rain|video, gift: {name, image}, count,
+     and for a video: video, key, place }. Bursts play at once (a few at most);
+     videos come one at a time from the server. */
 (function () {
   "use strict";
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -146,6 +150,90 @@ void main() { v = vec2((p.x + 1.0) / 2.0, (1.0 - p.y) / 2.0); gl_Position = vec4
 
   const HEART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.6-9.1C.9 8.6 3 5 6.5 5c2 0 3.6 1.1 4.5 2.6C11.9 6.1 13.5 5 15.5 5 19 5 21.1 8.6 19.6 11.9 17.5 16.4 12 21 12 21z"/></svg>';
 
+  function column(host, ev, opts) {          // a video at full height: left, middle or right
+    css();
+    const box = document.createElement("div");
+    box.className = "mo-like " + (["left", "center", "right"].includes(ev.place) ? ev.place : "center");
+    const col = document.createElement("div");
+    col.className = "mo-col";
+    box.appendChild(col);
+    host.appendChild(box);
+    let stopped = false, timer = 0;
+    const end = () => { if (stopped) return; stopped = true; clearTimeout(timer); box.remove(); if (opts.onDone) opts.onDone(); };
+    const player = video(col, { src: ev.video.src, key: !!ev.key, volume: ev.video.volume, muted: opts.muted, onDone: end });
+    timer = setTimeout(player.stop, (((ev.video && ev.video.seconds) || 8) + 1.5) * 1000);     // never stuck on screen
+    return { box, col, stop: player.stop };
+  }
+
+  /* ── bursts: hearts float up, confetti falls, or the gift's own picture rains down ── */
+  let bursts = 0;
+  const MAX_BURSTS = 4;                     // a flood of small gifts can't bog the overlay down
+  const PALETTE = ["#fe2c55", "#25f4ee", "#ffc34d", "#b483ff", "#3ddc84", "#ff8a3d", "#ffffff"];
+  const HEART_PATH = new Path2D("M12 21s-7.5-4.6-9.6-9.1C.9 8.6 3 5 6.5 5c2 0 3.6 1.1 4.5 2.6C11.9 6.1 13.5 5 15.5 5 19 5 21.1 8.6 19.6 11.9 17.5 16.4 12 21 12 21z");
+
+  function burst(host, ev, opts) {
+    if (bursts >= MAX_BURSTS) return null;
+    bursts++;
+    const c = document.createElement("canvas");
+    c.className = "mo-burst";
+    c.style.cssText = "position:absolute;inset:0;width:100%;height:100%;z-index:34;pointer-events:none";
+    host.appendChild(c);
+    const W = c.width = host.clientWidth || innerWidth, H = c.height = host.clientHeight || innerHeight;
+    const ctx = c.getContext("2d"), lite = opts.lite ? 0.5 : 1, r = Math.random, fx = ev.fx;
+    const count = Math.max(1, Math.min(50, ev.count || 1));
+    let pic = null;
+    if (fx === "rain" && ev.gift && ev.gift.image) { pic = new Image(); pic.src = ev.gift.image; }
+    const n = Math.round(lite * (fx === "hearts" ? 14 + count * 2 : fx === "confetti" ? 140 : 26 + count));
+    const parts = Array.from({ length: n }, (_, i) => fx === "hearts"
+      ? { x: W * (0.04 + r() * 0.16) + (i % 2 ? W * 0.76 : 0), y: H + r() * H * 0.4, vx: (r() - 0.5) * 30, vy: -(120 + r() * 160),
+          s: 18 + r() * 26, c: PALETTE[i % 3], w: r() * 6.28, delay: r() * 1.6 }
+      : fx === "confetti"
+      ? { x: W * (0.2 + r() * 0.6), y: H * 0.35, vx: (r() - 0.5) * 900, vy: -(250 + r() * 650), s: 8 + r() * 10, c: PALETTE[i % PALETTE.length],
+          a: r() * 6.28, va: (r() - 0.5) * 12, delay: r() * 0.15 }
+      : { x: r() * W, y: -80 - r() * H * 0.9, vx: (r() - 0.5) * 40, vy: 220 + r() * 260, s: 44 + r() * 46, a: (r() - 0.5) * 0.8, va: (r() - 0.5) * 2, delay: 0 });
+    const LIFE = fx === "hearts" ? 4.6 : 4.2;
+    let t0 = 0, last = 0;
+    const frame = now => {
+      if (!t0) t0 = last = now;
+      const t = (now - t0) / 1000, dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      ctx.clearRect(0, 0, W, H);
+      const fade = Math.min(1, Math.max(0, (LIFE - t) / 0.8));
+      for (const p of parts) {
+        if (t < p.delay) continue;
+        if (fx === "confetti") { p.vy += 900 * dt; p.vx *= 0.985; p.a += p.va * dt; }
+        else if (fx === "hearts") { p.w += dt * 2.4; p.vx = Math.sin(p.w) * 40; }
+        else { p.a += p.va * dt; }
+        p.x += p.vx * dt; p.y += p.vy * dt;
+        ctx.save();
+        ctx.globalAlpha = fade;
+        ctx.translate(p.x, p.y);
+        if (fx === "hearts") {
+          ctx.scale(p.s / 24, p.s / 24); ctx.translate(-12, -12);
+          ctx.fillStyle = p.c; ctx.fill(HEART_PATH);
+        } else if (fx === "confetti") {
+          ctx.rotate(p.a); ctx.fillStyle = p.c; ctx.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2);
+        } else if (pic && pic.complete && pic.naturalWidth) {
+          ctx.rotate(p.a); ctx.drawImage(pic, -p.s / 2, -p.s / 2, p.s, p.s);
+        } else {
+          ctx.rotate(p.a); ctx.scale(p.s / 40, p.s / 40); ctx.translate(-12, -12); ctx.fillStyle = "#fe2c55"; ctx.fill(HEART_PATH);
+        }
+        ctx.restore();
+      }
+      if (t < LIFE) requestAnimationFrame(frame);
+      else { c.remove(); bursts--; }
+    };
+    requestAnimationFrame(frame);
+    return c;
+  }
+
+  function gift(host, ev, opts) {
+    opts = opts || {};
+    if (ev.fx === "video" && ev.video) return column(host, ev, opts);
+    if (["hearts", "confetti", "rain"].includes(ev.fx)) return burst(host, ev, opts);
+    return null;
+  }
+
   function like(host, ev, opts) {
     opts = opts || {};
     css();
@@ -177,5 +265,5 @@ void main() { v = vec2((p.x + 1.0) / 2.0, (1.0 - p.y) / 2.0); gl_Position = vec4
     return { el: box, stop: player.stop };
   }
 
-  window.Moments = { video, like };
+  window.Moments = { video, like, gift };
 })();

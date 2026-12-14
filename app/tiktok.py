@@ -47,8 +47,9 @@ class TikTokWatcher:
         shares and chat (it runs the MixItUp command chosen for them).
     """
 
-    def __init__(self, settings, alert, chat=None, stats=None, command=None, record=None, liked=None):
-        self.liked = liked              # liked(who, before, after): one viewer's likes this live went from before to after
+    def __init__(self, settings, alert, chat=None, stats=None, command=None, record=None, liked=None, gifted=None):
+        self.liked = liked
+        self.gifted = gifted            # gifted(who, name, image, coins_each, count): a whole combo, once (gift effects)              # liked(who, before, after): one viewer's likes this live went from before to after
         self.record = record            # record(kind, who, **details): everything that happens (Wrapped)
         self.S = settings
         self.alert = alert
@@ -231,6 +232,11 @@ class TikTokWatcher:
             self.stats.gift(who, coins)     # every gift counts for top gifters, even small ones
         self.note("gift", who, gift=str(name)[:40], count=max(1, int(count)), coins=coins)
         self.run_command("gift", who, gift=str(name)[:40], count=max(1, int(count)), coins=coins)
+        if self.gifted:
+            try:
+                self.gifted(who, str(name)[:40], image, coins_each, max(1, int(count)))
+            except Exception as e:                  # an effect must never stop the alert
+                log.warning("tiktok: gift effect failed: %s", e)
         if coins < self.S["tiktok_min_coins"]:
             return None
         self.counts["gift"] += 1
