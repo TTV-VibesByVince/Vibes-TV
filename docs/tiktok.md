@@ -136,6 +136,13 @@ And for any of them:
 Each row has a **Test** button (save first). Tests play even with gift effects
 switched off.
 
+**Combo counter.** While someone taps the same gift again and again, a pill on
+the overlay shows their picture and name, the gift, and a ×count that bumps
+up with every tap. When the combo ends it glows gold for a moment and the
+gift's effect plays. Up to 4 show at once, stacked on the side you pick, and
+one that goes quiet for 6 seconds fades by itself. **Test a combo** plays a
+Rose ×25. Switch it off under **Combo counter** if you'd rather not have it.
+
 ## Test it
 
 The **Follow**, **Subscription**, **Small gift** and **Big gift** buttons

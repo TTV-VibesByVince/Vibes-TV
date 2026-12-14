@@ -500,6 +500,13 @@
     <div id="gfxFavs" class="gfx"></div>
     <datalist id="gfxGiftNames"></datalist>
     <div class="row" style="margin-top:8px"><button onclick="gfxAddFav()">Add a favourite</button><span class="hint" id="gfxRes">Save first, then test. Tests play even with the switch off.</span></div>
+    <h3 style="margin:18px 0 6px">Combo counter</h3>
+    <p class="hint">While someone taps the same gift again and again, a counter on the overlay shows them, the gift and ×37 going up. When the combo ends it lights up gold and the gift's effect plays.</p>
+    <div class="grid2">
+      <label class="switch"><span>Show the combo counter</span><input type="checkbox" data-k="tiktok_gift_streak_on"></label>
+      <label class="f"><span>Side</span><select data-k="tiktok_gift_streak_place"><option value="left">Left</option><option value="right">Right</option></select></label>
+    </div>
+    <div class="row" style="margin-top:8px"><button onclick="gfxTestStreak()">Test a combo</button><span class="hint" id="gfxStreakRes">Plays a Rose ×25 on the overlay.</span></div>
     <input type="file" id="gfxFile" accept="video/mp4,video/webm,video/quicktime,.mov,.m4v" hidden>
   </section>
 
@@ -1706,6 +1713,11 @@ function gfxAddFav() {
   if (gfx.favs.length >= 40) return toast("40 favourites at most");
   gfx.favs.push({ gift: "", fx: "video", video: "", key: true, lights: false, tv: false });
   markDirty(); renderGiftFx(false);
+}
+async function gfxTestStreak() {
+  if (dirty) return toast("Save settings first");
+  const r = await api("/api/test/tiktok?kind=gift_streak", { method: "POST" });
+  setRes($("gfxStreakRes"), r.ok, r.result);
 }
 async function gfxTest(where) {
   if (dirty) return toast("Save settings first");

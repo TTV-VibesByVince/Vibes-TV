@@ -76,7 +76,9 @@ def srv(monkeypatch):
         stats=server.tiktok_stats, command=lambda *a, **k: server.mixit.trigger(*a, **k),
         record=lambda *a, **k: server.rec.record("tiktok", *a, **k),
         liked=lambda who, before, after: server.liked(who, before, after),
-        gifted=lambda *a: server.gifted(*a)))
+        gifted=lambda *a: server.gifted(*a),
+        streak=lambda *a, **k: server.gift_streak(*a, **k)))
+    server.STREAKS.clear()
     server.MOMENTS.update(task=None, lights_at=0.0)
     server.MOMENTS["queue"].clear()
     server.GIFTS_SEEN.clear()

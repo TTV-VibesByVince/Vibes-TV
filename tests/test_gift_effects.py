@@ -156,3 +156,47 @@ async def test_a_broken_effect_never_stops_the_alert(client, fx, tv, monkeypatch
     monkeypatch.setattr(fx.tiktok, "gifted", boom)
     fx.tiktok.gift(fan(), "Lion", LION, 29999, 1)
     assert (await tv.next("tiktok_gift"))["gift"]["name"] == "Lion"
+
+
+async def test_a_combo_counts_up_on_the_overlay(client, fx, overlay, monkeypatch):
+    monkeypatch.setattr(fx, "STREAK_GAP", 0.0)
+    for n in (1, 2, 3):
+        fx.tiktok.gift(fan(), "Rose", ROSE, 1, n, streaking=True)
+    counts = [(await overlay.next("gift_streak"))["count"] for _ in range(3)]
+    assert counts == [1, 2, 3]
+    fx.tiktok.gift(fan(), "Rose", ROSE, 1, 4)                                    # the combo ends
+    end = await overlay.next("gift_streak")
+    assert end["done"] and end["count"] == 4 and end["coins"] == 4 and end["key"] == "ann|rose"
+    assert end["person"]["name"] == "Ann" and end["gift"] == {"name": "Rose", "image": ROSE} and end["place"] == "left"
+    assert (await overlay.next("gift_fx"))["count"] == 4                          # then its effect
+    fx.tiktok.gift(fan(), "Rose", ROSE, 1, 1)                                    # a single gift: no counter
+    assert await overlay.next("gift_streak", timeout=0.2) is None
+
+
+async def test_a_fast_combo_doesnt_flood_the_overlay(client, fx, overlay):
+    for n in range(1, 40):
+        fx.tiktok.gift(fan(), "Rose", ROSE, 1, n, streaking=True)
+    assert (await overlay.next("gift_streak"))["count"] == 1
+    assert await overlay.next("gift_streak", timeout=0.1) is None                # the rest of the burst: too soon
+    fx.tiktok.gift(fan(), "Rose", ROSE, 1, 40)
+    assert (await overlay.next("gift_streak"))["count"] == 40                    # the end always gets through
+
+
+async def test_the_counter_can_be_switched_off(client, fx, overlay):
+    fx.S.data["tiktok_gift_streak_on"] = False
+    fx.tiktok.gift(fan(), "Rose", ROSE, 1, 2, streaking=True)
+    fx.tiktok.gift(fan(), "Rose", ROSE, 1, 3)
+    assert (await overlay.next("gift_streak", "gift_fx"))["type"] == "gift_fx"
+
+
+async def test_the_combo_test_button(client, fx, overlay, monkeypatch):
+    real = fx.test_streak
+    monkeypatch.setattr(fx, "test_streak", lambda: real(taps=3, every=0.2))
+    fx.S.data["tiktok_gift_fx_on"] = False                                        # tests play anyway
+    r = await (await client.post("/api/test/tiktok?kind=gift_streak")).json()
+    assert r["ok"]
+    got = []
+    while (m := await overlay.next("gift_streak", "gift_fx", timeout=1)):
+        got.append((m["type"], m.get("count"), m.get("done")))
+    assert got == [("gift_streak", 1, False), ("gift_streak", 2, False), ("gift_streak", 3, False),
+                   ("gift_streak", 3, True), ("gift_fx", 3, None)]

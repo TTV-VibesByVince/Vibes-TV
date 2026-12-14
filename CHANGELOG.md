@@ -15,6 +15,8 @@ working in later ones.
   gift's own picture raining down, or your own video (green screen keyed
   out). Favourite gifts get their own effect, picked from every gift your
   viewers have sent. Optional lights and TVs, and a Test button on each.
+  While someone's on a combo, a live counter (×37) counts up on the overlay
+  and turns gold when it ends.
 - **TikTok chat plays the BRB games:** trivia, this-or-that, typing, the
   vote, `!guess` and every arcade game, with a TikTok ring on their picture.
   Timed rounds run 4 seconds longer while TikTok LIVE is on, since its chat

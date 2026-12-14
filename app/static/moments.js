@@ -10,7 +10,10 @@
    Moments.gift(host, ev, { muted, lite })
      a gift effect: ev = { fx: hearts|confetti|rain|video, gift: {name, image}, count,
      and for a video: video, key, place }. Bursts play at once (a few at most);
-     videos come one at a time from the server. */
+     videos come one at a time from the server.
+   Moments.streak(host, ev)
+     a combo's live counter: ev = { key, done, place: left|right, person: {name, avatar},
+     gift: {name, image}, count, coins }. One pill per key, stacked on that side. */
 (function () {
   "use strict";
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -144,7 +147,29 @@ void main() { v = vec2((p.x + 1.0) / 2.0, (1.0 - p.y) / 2.0); gl_Position = vec4
   display: grid; place-items: center; font-weight: 800; font-size: 3cqh; background: #fe2c55; }
 .mo-name { font-weight: 800; font-size: 3.1cqh; line-height: 1.05; }
 .mo-count { font-weight: 700; font-size: 2.3cqh; color: #ff9fb4; display: flex; align-items: center; gap: .6cqh; }
-.mo-count svg { width: 2.4cqh; height: 2.4cqh; fill: #fe2c55; }`;
+.mo-count svg { width: 2.4cqh; height: 2.4cqh; fill: #fe2c55; }
+.mo-streaks { position: absolute; top: 24vh; z-index: 36; display: flex; flex-direction: column; gap: 1.2vh; pointer-events: none; container-type: normal; }
+.mo-streaks.left { left: 2.5vh; align-items: flex-start; } .mo-streaks.right { right: 2.5vh; align-items: flex-end; }
+.mo-streak { display: flex; align-items: center; gap: 1.1vh; padding: .8vh 2.2vh .8vh .8vh; border-radius: 99px; white-space: nowrap;
+  background: rgba(14, 8, 22, .84); border: .22vh solid rgba(254, 44, 85, .85); box-shadow: 0 .8vh 2.4vh rgba(0, 0, 0, .45);
+  font-family: Poppins, "Outfit", system-ui, sans-serif; color: #fff; opacity: 0; transform: translateX(var(--from)) scale(.92);
+  transition: opacity .35s, transform .5s cubic-bezier(.2, 1.5, .3, 1), border-color .3s, box-shadow .3s; }
+.mo-streaks.left .mo-streak { --from: -4vh; } .mo-streaks.right .mo-streak { --from: 4vh; flex-direction: row-reverse; padding: .8vh .8vh .8vh 2.2vh; }
+.mo-streak.on { opacity: 1; transform: none; }
+.mo-streak.out { opacity: 0; transform: translateY(-1.5vh) scale(.96); transition: opacity .6s, transform .6s; }
+.mo-streak .mo-pic { width: 5.4vh; height: 5.4vh; border-width: .22vh; font-size: 2.4vh; }
+.mo-streak .mo-gift { width: 5vh; height: 5vh; object-fit: contain; flex: none; filter: drop-shadow(0 .4vh .8vh rgba(0, 0, 0, .5)); }
+.mo-streak .mo-who { display: flex; flex-direction: column; line-height: 1.05; }
+.mo-streaks.right .mo-who { align-items: flex-end; }
+.mo-streak .mo-sname { font-weight: 800; font-size: 2.2vh; max-width: 26vh; overflow: hidden; text-overflow: ellipsis; }
+.mo-streak .mo-sgift { font-weight: 600; font-size: 1.7vh; color: #ff9fb4; }
+.mo-streak .mo-x { font-weight: 900; font-size: 4.6vh; line-height: 1; font-variant-numeric: tabular-nums; color: #fff;
+  text-shadow: 0 0 1.6vh rgba(254, 44, 85, .8), .25vh .25vh 0 #fe2c55, -.25vh -.25vh 0 #25f4ee; display: inline-block; }
+.mo-streak .mo-x small { font-size: .55em; margin-right: .1em; opacity: .85; }
+.mo-streak .mo-x.bump { animation: mo-bump .28s cubic-bezier(.2, 1.6, .4, 1); }
+.mo-streak.done { border-color: #ffc34d; box-shadow: 0 0 3vh rgba(255, 195, 77, .55), 0 .8vh 2.4vh rgba(0, 0, 0, .45); }
+.mo-streak.done .mo-x { animation: mo-bump .5s cubic-bezier(.2, 1.6, .4, 1); text-shadow: 0 0 2vh rgba(255, 195, 77, .9), .25vh .25vh 0 #fe2c55, -.25vh -.25vh 0 #25f4ee; }
+@keyframes mo-bump { 0% { transform: scale(1); } 40% { transform: scale(1.35); } 100% { transform: scale(1); } }`;
     document.head.appendChild(st);
   }
 
@@ -234,6 +259,65 @@ void main() { v = vec2((p.x + 1.0) / 2.0, (1.0 - p.y) / 2.0); gl_Position = vec4
     return null;
   }
 
+  /* ── combo counters: a pill per person and gift, ×count going up as they tap ── */
+  const STREAK_MAX = 4;                       // pills on screen at once (the oldest gives way)
+  const STREAK_IDLE = 6000;                   // ms: a combo that went quiet (its end got lost) fades
+  const STREAK_LINGER = 2600;                 // ms: the final count stays up this long
+  const streaks = new Map();                  // key -> {el, count, timer}
+
+  function streakBox(host, place) {
+    const side = place === "right" ? "right" : "left";
+    let box = host.querySelector(".mo-streaks." + side);
+    if (!box) { box = document.createElement("div"); box.className = "mo-streaks " + side; host.appendChild(box); }
+    return box;
+  }
+
+  function dropStreak(key) {
+    const s = streaks.get(key);
+    if (!s) return;
+    streaks.delete(key);
+    clearTimeout(s.timer);
+    s.el.classList.add("out");
+    setTimeout(() => s.el.remove(), 650);
+  }
+
+  function streak(host, ev) {
+    css();
+    let s = streaks.get(ev.key);
+    if (!s) {
+      if (ev.done) return null;                 // a combo that ended before we saw it start
+      if (streaks.size >= STREAK_MAX) dropStreak(streaks.keys().next().value);
+      const p = ev.person || {}, g = ev.gift || {};
+      const el = document.createElement("div");
+      el.className = "mo-streak";
+      const initial = esc((p.name || "?").slice(0, 1).toUpperCase());
+      el.innerHTML = (p.avatar ? `<img class="mo-pic" src="${esc(p.avatar)}" alt="">` : `<span class="mo-pic">${initial}</span>`)
+        + `<span class="mo-who"><span class="mo-sname">${esc(p.name || "Someone")}</span><span class="mo-sgift">${esc(g.name || "Gift")}</span></span>`
+        + (g.image ? `<img class="mo-gift" src="${esc(g.image)}" alt="">` : "")
+        + `<span class="mo-x"><small>×</small><b>0</b></span>`;
+      const pic = el.querySelector("img.mo-pic");
+      if (pic) pic.onerror = () => { pic.outerHTML = `<span class="mo-pic">${initial}</span>`; };
+      const gi = el.querySelector(".mo-gift");
+      if (gi) gi.onerror = () => gi.remove();
+      streakBox(host, ev.place).appendChild(el);
+      requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("on")));
+      s = { el, count: 0, timer: 0 };
+      streaks.set(ev.key, s);
+    }
+    if (ev.count > s.count) {                   // taps can arrive out of order: the count never goes back
+      s.count = ev.count;
+      s.el.querySelector(".mo-x b").textContent = ev.count.toLocaleString();
+      const x = s.el.querySelector(".mo-x");
+      x.classList.remove("bump"); void x.offsetWidth; x.classList.add("bump");
+    }
+    clearTimeout(s.timer);
+    if (ev.done) {
+      s.el.classList.add("done");
+      s.timer = setTimeout(() => dropStreak(ev.key), STREAK_LINGER);
+    } else s.timer = setTimeout(() => dropStreak(ev.key), STREAK_IDLE);
+    return s.el;
+  }
+
   function like(host, ev, opts) {
     opts = opts || {};
     css();
@@ -265,5 +349,5 @@ void main() { v = vec2((p.x + 1.0) / 2.0, (1.0 - p.y) / 2.0); gl_Position = vec4
     return { el: box, stop: player.stop };
   }
 
-  window.Moments = { video, like, gift };
+  window.Moments = { video, like, gift, streak };
 })();

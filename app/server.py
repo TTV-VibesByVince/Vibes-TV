@@ -92,6 +92,8 @@ GIFT_FAVS_MAX = 40
 GIFT_VIDEOS_MAX = 30        # gift videos waiting (never skipped below this: someone paid for them)
 GIFT_LIGHTS_GAP = 4.0       # seconds: the lights don't flicker through a flood of gifts
 GIFT_LIGHTS_SECONDS = 3.0
+STREAK_GAP = 0.15           # seconds: a fast combo updates the counter at most this often
+STREAKS = {}                # (user, gift) -> when its counter last went out
 GIFTS_SEEN_MAX = 400
 IMAGE_EXT = {".png", ".jpg", ".jpeg", ".gif", ".webp"}
 MAX_UPLOAD = 1024 * 1024 * 1024  # 1 GB
@@ -214,6 +216,8 @@ SCHEMA = {
     "tiktok_gift_fx":       (dict,  {}),          # {"tiers": {small|medium|big|legendary: effect}, "favs": [{"gift", ...effect}]}
     "tiktok_gift_fx_volume": (float, 0.6),
     "tiktok_gift_fx_place": (str,   "center"),    # where videos play: left | center | right
+    "tiktok_gift_streak_on": (bool, True),        # a live ×count while someone's tapping a combo
+    "tiktok_gift_streak_place": (str, "left"),    # left | right: the side the counters stack on
     # End credits (/credits)
     "credits_title":        (str,   "Thanks for watching!"),
     "credits_end":          (str,   "See you next stream!"),
@@ -612,6 +616,8 @@ class Settings:
             if key == "vibesmas_direction" and val not in ("ltr", "rtl"):
                 errors.append("vibesmas_direction: ltr or rtl")
                 continue
+            if key == "tiktok_gift_streak_place" and val not in ("left", "right"):
+                errors.append("tiktok_gift_streak_place: left or right")
             if key in ("tiktok_like_moment_place", "tiktok_gift_fx_place") and val not in LIKE_PLACES:
                 errors.append(f"{key}: left, center or right")
                 continue
@@ -1701,7 +1707,8 @@ tiktok = TikTokWatcher(S, lambda ev: tv.dispatch(ev, limit=True),
                        stats=tiktok_stats, command=lambda *a, **k: mixit.trigger(*a, **k),
                        record=lambda *a, **k: rec.record("tiktok", *a, **k),
                        liked=lambda who, before, after: liked(who, before, after),
-                       gifted=lambda *a: gifted(*a))
+                       gifted=lambda *a: gifted(*a),
+                       streak=lambda *a, **k: gift_streak(*a, **k))
 mixit.on_run = lambda kind: rec.record("command_ran", kind)
 
 
@@ -2071,6 +2078,40 @@ def gifted(who, name, image, coins_each, count, test=False):
         for screen in screens:
             later(tv.broadcast(msg, screen))
     return True, f"{source}: {e['fx']}" + (" + lights" if e["lights"] else "")
+
+
+def gift_streak(who, name, image, coins_each, count, done=False, test=False):
+    """A combo, tap by tap: the overlay's live counter. done: the combo ended (the effect plays)."""
+    if not test and not (S["tiktok_gift_fx_on"] and S["tiktok_gift_streak_on"]):
+        return None
+    key = f"{(who.get('user') or '').lower()}|{str(name).lower()}"
+    now = time.monotonic()
+    if not done and now - STREAKS.get(key, -1) < STREAK_GAP:
+        return None
+    if done:
+        if STREAKS.pop(key, None) is None:
+            return None                         # never counted: a single gift, nothing to wrap up
+    else:
+        if len(STREAKS) > 200:
+            STREAKS.clear()
+        STREAKS[key] = now
+    msg = {"type": "gift_streak", "key": key, "done": done, "place": S["tiktok_gift_streak_place"],
+           "person": {"name": who.get("display") or who.get("user") or "Someone", "avatar": who.get("avatar") or ""},
+           "gift": {"name": name, "image": image}, "count": max(1, int(count or 1)),
+           "coins": max(0, int(coins_each or 0)) * max(1, int(count or 1))}
+    later(tv.broadcast(msg, "overlay"))
+    return msg
+
+
+async def test_streak(taps=25, every=0.12):
+    """A pretend Rose combo on the overlay, then its effect."""
+    who = {"user": "tiktok_tester", "display": "TikTok Tester", "avatar": ""}
+    image = GIFTS_SEEN.get("Rose", {}).get("image", "")
+    for n in range(1, taps + 1):
+        gift_streak(who, "Rose", image, 1, n, test=True)
+        await asyncio.sleep(every)
+    gift_streak(who, "Rose", image, 1, taps, done=True, test=True)
+    gifted(who, "Rose", image, 1, taps, test=True)
 
 
 async def gift_lights(image):
@@ -2893,6 +2934,9 @@ async def api_test_tiktok(request):
     Test gifts and likes add to the real widget counts (Reset clears them).
     Like the real thing, it also runs the MixItUp command chosen for it."""
     kind = request.query.get("kind", "gift")
+    if kind == "gift_streak":
+        later(test_streak())
+        return web.json_response({"ok": True, "result": "a Rose combo, ×25"})
     if kind == "gift_fx":
         gift = request.query.get("gift", "")[:40]
         tier = request.query.get("tier", "small")

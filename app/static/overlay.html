@@ -514,6 +514,7 @@ openSocket("overlay", ev => {
   else if (ev.type === "roulette") Roulette.update(ev);       // the giveaway, in the middle (roulette.js)
   else if (ev.type === "like_moment") Moments.like(document.body, ev, { muted: PREVIEW, lite: LITE });   // a TikTok viewer's likes (moments.js)
   else if (ev.type === "gift_fx") Moments.gift(document.body, ev, { muted: PREVIEW, lite: LITE });        // a TikTok gift's effect
+  else if (ev.type === "gift_streak") Moments.streak(document.body, ev);                                    // a combo's live ×count
   else if (ev.type === "tts") showTts(ev);
   else if (ev.type === "tts_end") hideTts();
   else if (ev.type === "reload") location.reload();
