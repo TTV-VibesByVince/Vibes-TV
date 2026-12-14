@@ -461,6 +461,23 @@
       <button class="danger" onclick="resetTikTok()">Reset counts</button></div>
   </section>
 
+  <section data-tab="tiktok">
+    <h2>Like moments <span class="chip" id="lmChip"><i></i><span>Off</span></span></h2>
+    <p class="hint">When one TikTok viewer reaches so many likes in a live, a video plays over your stream overlay with their picture and name. Once per viewer per live.</p>
+    <label class="switch"><span>Play like moments</span><input type="checkbox" data-k="tiktok_like_moment_on"></label>
+    <div class="grid2">
+      <label class="f"><span>Likes from one viewer <span class="hint">(10 or more)</span></span><input type="number" data-k="tiktok_like_moment_at" min="10" step="10"></label>
+      <label class="f"><span>Where</span><select data-k="tiktok_like_moment_place"><option value="left">Left</option><option value="center">Middle</option><option value="right">Right</option></select></label>
+    </div>
+    <label class="f"><span>Video</span><select id="lmVideo"></select></label>
+    <div class="row"><button onclick="$('lmFile').click()">Upload a video</button><input type="file" id="lmFile" accept="video/mp4,video/webm,video/quicktime,.mov,.m4v" hidden>
+      <span class="hint">A tall (9:16) video fits best. It goes in the media folder on the NAS.</span></div>
+    <label class="switch"><span>Take out the green screen<br><span class="hint">For a video on a green background. Off for a video that's already see-through (a keyed .webm).</span></span><input type="checkbox" data-k="tiktok_like_moment_key"></label>
+    <label class="switch"><span>Show their picture and name</span><input type="checkbox" data-k="tiktok_like_moment_name"></label>
+    <label class="f"><span>Video volume <b id="lmVolOut"></b></span><input type="range" data-k="tiktok_like_moment_volume" min="0" max="1" step="0.05" oninput="$('lmVolOut').textContent = Math.round(this.value * 100) + '%'"></label>
+    <div class="row" style="margin-top:12px"><button onclick="testLikeMoment()">Test it</button><span class="hint" id="lmRes">Save first. Plays on the stream overlay.</span></div>
+  </section>
+
   <section class="wide" data-tab="tiktok">
     <h2>TikTok LIVE <span class="chip" id="ttChip"><i></i><span>Off</span></span></h2>
     <p class="hint">Optional. Shows follows, subscriptions and gifts from your own TikTok LIVE, with the same cards, queues and routing.
@@ -807,7 +824,7 @@ async function load() {
     else el.value = s[k] ?? "";
   });
   dirty = false; setRes($("saveRes"), null, "");
-  renderStatus(); renderMedia(); renderUrls(); renderThemes(); renderSched(s.theme_schedule || []); renderEvents(); renderRoutes(); renderCredits(); renderSources(); renderReqs(); speedLabel(); renderBrb(); renderVibesmas(); renderRoulette(); if (location.hash === "#wrapped") loadWrapped(); delete $("mxChat").dataset.live; renderMixItUp();
+  renderStatus(); renderMedia(); renderUrls(); renderThemes(); renderSched(s.theme_schedule || []); renderEvents(); renderRoutes(); renderCredits(); renderSources(); renderReqs(); speedLabel(); renderBrb(); renderVibesmas(); renderLikeMoments(); renderRoulette(); if (location.hash === "#wrapped") loadWrapped(); delete $("mxChat").dataset.live; renderMixItUp();
   loadVoices(s.tts_voice);
   if (s.mixitup_url) loadMixItUp(false);
 }
@@ -1124,7 +1141,7 @@ function collect() {
   document.querySelectorAll("[data-k]").forEach(el => {
     out[el.dataset.k] = el.type === "checkbox" ? el.checked : el.value;
   });
-  return { ...out, ...collectEvents(), theme_schedule: collectSched(), routes: collectRoutes(), overlay_sizes: collectSizes(), credits_sections: collectCredits(), credits_effects: collectEffects(), alert_sources: collectSources(), brb_games: collectBrbGames(), tiktok_commands: collectTikTokCommands(), tiktok_chat_commands: collectChatCommands(), roulette_command: $("rlCommand").value, vibesmas_hype_video: $("vxVideo").value, vibesmas_hype_overlay_video: $("vxOvVideo").value };
+  return { ...out, ...collectEvents(), theme_schedule: collectSched(), routes: collectRoutes(), overlay_sizes: collectSizes(), credits_sections: collectCredits(), credits_effects: collectEffects(), alert_sources: collectSources(), brb_games: collectBrbGames(), tiktok_commands: collectTikTokCommands(), tiktok_chat_commands: collectChatCommands(), roulette_command: $("rlCommand").value, vibesmas_hype_video: $("vxVideo").value, vibesmas_hype_overlay_video: $("vxOvVideo").value, tiktok_like_moment_video: $("lmVideo").value };
 }
 
 async function save() {
@@ -1458,7 +1475,7 @@ function showPreview(which) {
 $("pvSeg").querySelectorAll("button").forEach(b => b.onclick = () => showPreview(b.dataset.pv));
 $("pvSample").addEventListener("change", () => showPreview(pvNow));
 $("pvBrb").addEventListener("change", () => showPreview("brb"));
-for (const [sel, file] of [["vxVideo", "vxFile"], ["vxOvVideo", "vxOvFile"]]) {
+for (const [sel, file] of [["vxVideo", "vxFile"], ["vxOvVideo", "vxOvFile"], ["lmVideo", "lmFile"]]) {
   $(sel).addEventListener("change", () => { $(sel).dataset.picked = $(sel).value; markDirty(); });
   $(file).addEventListener("change", e => { upload(e.target.files[0], sel); e.target.value = ""; });
 }
@@ -1608,6 +1625,20 @@ const BRB_GAME_NAMES = { guess: ["Guess when I'm back", "Runs the whole time you
   pinata: ["Piñata", "!whack till it breaks"], sumo: ["Sumo arena", "!join, then !bump, last one in the ring wins"], tower: ["Tower stack", "!stack blocks, don't topple it"] };
 const BRB_PHASE = { idle: "Not running", away: "Running", back: "Showing welcome back" };
 /* ── Vibesmas ─────────────────────────────────────────────────────── */
+function renderLikeMoments() {
+  const vids = state.media.filter(f => f.kind === "video"), sel = $("lmVideo"), want = sel.dataset.picked ?? state.settings.tiktok_like_moment_video ?? "";
+  sel.innerHTML = '<option value="">None</option>' + vids.map(f => `<option value="${esc(f.name)}">${esc(f.name)}</option>`).join("");
+  sel.value = vids.some(f => f.name === want) ? want : "";
+  $("lmVolOut").textContent = Math.round((state.settings.tiktok_like_moment_volume ?? .6) * 100) + "%";
+  const on = state.settings.tiktok_like_moment_on && sel.value;
+  $("lmChip").className = "chip" + (on ? " ok" : "");
+  $("lmChip").querySelector("span").textContent = on ? `At ${Number(state.settings.tiktok_like_moment_at).toLocaleString()} likes` : state.settings.tiktok_like_moment_on ? "Pick a video" : "Off";
+}
+async function testLikeMoment() {
+  if (dirty) return toast("Save settings first");
+  const r = await api("/api/test/tiktok?kind=like_moment", { method: "POST" });
+  setRes($("lmRes"), r.ok, r.result);
+}
 function renderVibesmas() {
   const vids = state.media.filter(f => f.kind === "video");
   for (const [id, key] of [["vxVideo", "vibesmas_hype_video"], ["vxOvVideo", "vibesmas_hype_overlay_video"]]) {

@@ -81,6 +81,9 @@ EMOTE_LINK_RE = re.compile(r"^https://static-cdn\.jtvnw\.net/emoticons/v[12]/([A
 PLACEHOLDER_RE = re.compile(r"^\s*(<[^<>]*>|\$[a-z]+)\s*$")
 HEX_RE = re.compile(r"^[0-9a-fA-F]{6}$")
 VIDEO_EXT = {".mp4", ".webm", ".mov", ".m4v"}
+LIKE_PLACES = ("left", "center", "right")
+LIKE_QUEUE_MAX = 5           # like moments waiting their turn; more than that at once are skipped
+LIKE_GAP = 0.6               # seconds between two like moments
 IMAGE_EXT = {".png", ".jpg", ".jpeg", ".gif", ".webp"}
 MAX_UPLOAD = 1024 * 1024 * 1024  # 1 GB
 
@@ -189,6 +192,14 @@ SCHEMA = {
     "tiktok_widget_opacity": (float, 0.85),
     "tiktok_like_goal":     (float, 0.0),         # 0 = no goal bar
     "tiktok_widget_hide_offline": (bool, True),   # hide the widgets while you're not live on TikTok
+    # Like moments (3.0): one TikTok viewer reaches so many likes in a live
+    "tiktok_like_moment_on": (bool, False),
+    "tiktok_like_moment_at": (float, 100.0),      # likes from one viewer, once per live
+    "tiktok_like_moment_video": (str, ""),        # a video in media/
+    "tiktok_like_moment_key": (bool, True),       # take out the green screen
+    "tiktok_like_moment_volume": (float, 0.6),
+    "tiktok_like_moment_place": (str, "center"),  # left | center | right
+    "tiktok_like_moment_name": (bool, True),      # their picture and name on top
     # End credits (/credits)
     "credits_title":        (str,   "Thanks for watching!"),
     "credits_end":          (str,   "See you next stream!"),
@@ -264,6 +275,7 @@ LIMITS = {"card_seconds": (2, 60), "raid_seconds": (4, 60),
           "tts_rate": (-50, 100), "tts_volume": (0, 1), "tts_max_chars": (20, 300), "tts_cooldown": (0, 600),
           "tiktok_widget_count": (1, 10), "tiktok_widget_scale": (0.5, 2), "tiktok_widget_opacity": (0.2, 1),
           "tiktok_like_goal": (0, 1000000000), "credits_speed": (0.3, 3),
+          "tiktok_like_moment_at": (10, 1000000), "tiktok_like_moment_volume": (0, 1),
           "brb_minutes": (1, 120), "brb_paint_minutes": (1, 10), "brb_arcade_minutes": (1, 10), "brb_poll_seconds": (15, 60), "brb_recap_seconds": (10, 300),
           "vibesmas_hype_volume": (0, 1)}
 TIER_EXTRA_SECONDS = {2: 2.0, 3: 4.0}   # bigger subs stay up a little longer
@@ -584,7 +596,10 @@ class Settings:
             if key == "vibesmas_direction" and val not in ("ltr", "rtl"):
                 errors.append("vibesmas_direction: ltr or rtl")
                 continue
-            if key in ("vibesmas_hype_video", "vibesmas_hype_overlay_video") and val and                     not (media_path(val) and Path(val).suffix.lower() in VIDEO_EXT):
+            if key == "tiktok_like_moment_place" and val not in LIKE_PLACES:
+                errors.append("tiktok_like_moment_place: left, center or right")
+                continue
+            if key in ("vibesmas_hype_video", "vibesmas_hype_overlay_video", "tiktok_like_moment_video") and val and                     not (media_path(val) and Path(val).suffix.lower() in VIDEO_EXT):
                 errors.append(f"{key}: pick a video from the media folder")
                 continue
             if key == "brb_mode" and val not in BRB_MODES:
@@ -1666,7 +1681,8 @@ mixit = mixitup.MixItUp(S, lambda: tv.session)
 tiktok = TikTokWatcher(S, lambda ev: tv.dispatch(ev, limit=True),
                        chat=lambda who, text: tiktok_chat(who, text),
                        stats=tiktok_stats, command=lambda *a, **k: mixit.trigger(*a, **k),
-                       record=lambda *a, **k: rec.record("tiktok", *a, **k))
+                       record=lambda *a, **k: rec.record("tiktok", *a, **k),
+                       liked=lambda who, before, after: liked(who, before, after))
 mixit.on_run = lambda kind: rec.record("command_ran", kind)
 
 
@@ -1857,6 +1873,55 @@ def tiktok_chat(who, text):
         except RuntimeError:
             pass
     return speaker.say(text, who["display"], source="tiktok")
+
+
+# ── like moments (3.0): a TikTok viewer reaches so many likes in a live ──
+LIKES = {"queue": collections.deque(), "task": None}
+
+
+def like_video():
+    """The chosen like-moment video, if it's on disk: its address and length."""
+    p = media_path(S["tiktok_like_moment_video"])
+    if not p or p.suffix.lower() not in VIDEO_EXT:
+        return None
+    return {"src": f"/media/{p.name}", "seconds": min(20.0, vibesmas.video_seconds(p) or 8.0)}
+
+
+def liked(who, before, after):
+    """One viewer's likes this live went from before to after (TikTok sends them in bursts)."""
+    at = int(S["tiktok_like_moment_at"])
+    if S["tiktok_like_moment_on"] and before < at <= after:
+        known = tiktok_stats.data["likers"].get((who.get("user") or who.get("display") or "").lower(), {})     # an earlier burst may have had their picture
+        like_moment({"name": who.get("display") or who.get("user") or "Someone", "avatar": who.get("avatar") or known.get("avatar") or "", "likes": at})
+
+
+def like_moment(person, test=False):
+    """Queue the moment for the overlay. Returns why not, or None."""
+    video = like_video()
+    if not video:
+        return "pick a video first"
+    q = LIKES["queue"]
+    if len(q) >= LIKE_QUEUE_MAX:
+        log.info("tiktok: like moment for %s skipped, %d already waiting", person["name"], len(q))
+        return "too many waiting"
+    q.append({**person, "test": test})
+    if not LIKES["task"] or LIKES["task"].done():
+        LIKES["task"] = later(play_like_moments())
+    return None
+
+
+async def play_like_moments():
+    """One at a time, on the stream overlay. They don't wait for alerts, and alerts don't wait for them."""
+    q = LIKES["queue"]
+    while q:
+        person, video = q.popleft(), like_video()
+        if not video:
+            q.clear()
+            return
+        await tv.broadcast({"type": "like_moment", "video": {**video, "volume": S["tiktok_like_moment_volume"]},
+                            "key": S["tiktok_like_moment_key"], "place": S["tiktok_like_moment_place"],
+                            "name": S["tiktok_like_moment_name"], "person": person}, "overlay")
+        await asyncio.sleep(video["seconds"] + LIKE_GAP)
 
 
 TEST_NAMES = ["PixelPanda", "DanceQueen", "NightOwlTV", "LuckyLuna", "SunnyVibes", "TacoTues", "MoonWalker", "CoolCat", "StarDust",
@@ -2662,6 +2727,10 @@ async def api_test_tiktok(request):
     Test gifts and likes add to the real widget counts (Reset clears them).
     Like the real thing, it also runs the MixItUp command chosen for it."""
     kind = request.query.get("kind", "gift")
+    if kind == "like_moment":
+        name = random.choice(TIKTOK_TEST_LIKERS)
+        why = like_moment({"name": name, "avatar": "", "likes": int(S["tiktok_like_moment_at"])}, test=True)
+        return web.json_response({"ok": not why, "result": why or f"{name} reached {int(S['tiktok_like_moment_at'])} likes"})
     if kind == "likes":
         for name in random.sample(TIKTOK_TEST_LIKERS, 3):
             tiktok_stats.like({"user": name.lower(), "display": name, "avatar": ""}, random.randint(20, 120))

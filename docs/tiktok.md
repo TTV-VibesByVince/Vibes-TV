@@ -80,6 +80,27 @@ made-up names.
 Leave **Shutdown source when not visible** off in OBS, so the numbers stay
 current.
 
+## Like moments
+
+When one viewer reaches so many likes in a live (100 by default), a video plays
+over your stream overlay with their TikTok picture, their name and "100 likes!".
+Each viewer gets it once per live. Switch it on in Settings > **TikTok** >
+**Like moments**.
+
+- **Video:** upload one there. A tall (9:16) video fits best. It plays on the
+  left, in the middle or on the right, at full height.
+- **Green screen:** leave **Take out the green screen** on for a video on a
+  green background, straight from a green-screen pack. Vibe TV removes the
+  green as it plays, so you don't need to edit the video first. Turn it off
+  for a video that's already see-through (a keyed .webm).
+- **Several at once:** they take turns. Up to five wait in line; more than
+  that at the same moment are skipped, so a flood of likes can't hold up
+  your overlay for minutes. Alerts don't wait for like moments, and like
+  moments don't wait for alerts.
+- TikTok sends likes in bursts, so the moment may come at 104 or 112 likes
+  rather than exactly 100. The card always says the number you set.
+- **Test it** plays one for a made-up viewer.
+
 ## Test it
 
 The **Follow**, **Subscription**, **Small gift** and **Big gift** buttons

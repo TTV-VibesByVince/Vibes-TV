@@ -83,11 +83,16 @@ class TikTokStats:
         p[field] = p.get(field, 0) + amount
 
     def like(self, who, count, total=None):
-        """count: likes in this burst. total: the live's total, when TikTok sends it."""
+        """count: likes in this burst. total: the live's total, when TikTok sends it.
+        Returns (before, after): this person's likes this live, around this burst."""
         count = max(0, int(count or 0))
+        key = (who.get("user") or who.get("display") or "").lower()
+        before = self.data["likers"].get(key, {}).get("likes", 0)
         self._bump("likers", who, "likes", count)
+        after = self.data["likers"].get(key, {}).get("likes", before)
         self.data["likes"] = max(self.data["likes"] + count, int(total or 0))
         self.changed()
+        return before, after
 
     def gift(self, who, coins):
         self._bump("gifters", who, "coins", max(0, int(coins or 0)))

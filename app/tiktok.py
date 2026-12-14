@@ -47,7 +47,8 @@ class TikTokWatcher:
         shares and chat (it runs the MixItUp command chosen for them).
     """
 
-    def __init__(self, settings, alert, chat=None, stats=None, command=None, record=None):
+    def __init__(self, settings, alert, chat=None, stats=None, command=None, record=None, liked=None):
+        self.liked = liked              # liked(who, before, after): one viewer's likes this live went from before to after
         self.record = record            # record(kind, who, **details): everything that happens (Wrapped)
         self.S = settings
         self.alert = alert
@@ -197,7 +198,12 @@ class TikTokWatcher:
     def like(self, who, count, total=None):
         self.note("like", who, count=count)
         if self.stats:
-            self.stats.like(who, count, total)
+            before, after = self.stats.like(who, count, total)
+            if self.liked and after > before:
+                try:
+                    self.liked(who, before, after)
+                except Exception as e:                  # a like moment must never stop the likes counting
+                    log.warning("tiktok: like moment failed: %s", e)
 
     def chat(self, who, text):
         self.counts["chat"] += 1

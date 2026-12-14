@@ -4,6 +4,16 @@ What changed in each version of Vibe TV. The version is shown at the top of
 the settings page. MixItUp URLs that worked in an earlier version keep
 working in later ones.
 
+## 3.0 (in progress)
+
+- **Like moments** (TikTok tab): when one TikTok viewer reaches 100 likes in a
+  live (you choose the number), a video plays over the stream overlay with
+  their picture and name. Once per viewer per live; several take turns. See
+  [TikTok LIVE](docs/tiktok.md#like-moments).
+- **Green screens come out by themselves:** a video on a green background
+  plays see-through on the overlay, keyed as it plays (`moments.js`), with no
+  editing needed.
+
 ## 2.9.2 (2026-12-13)
 
 - Roulette: `!join` counts the moment it arrives. Before, each new chatter's
