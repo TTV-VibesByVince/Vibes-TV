@@ -2,7 +2,7 @@
 
 Step away for a few minutes and leave chat something to do. The BRB screen
 says **Be right back** with a countdown, and chat plays games by typing in
-Twitch chat. When you're back, it shows what chat got up to.
+Twitch chat or TikTok LIVE chat. When you're back, it shows what chat got up to.
 
 It needs [Connect Twitch](install.md#connect-your-twitch-account-optional):
 the games read your chat. Without it the screen still shows, with the
@@ -131,5 +131,15 @@ masterpiece*. Turn that off with Settings > Credits > *Chat's painting*.
 
 - Vibe TV only reads chat; it doesn't post in it. Everything shows on the
   screen.
-- The games read Twitch chat only (not TikTok).
+- The games read Twitch chat and, with TikTok LIVE on, TikTok chat. TikTok
+  players have a pink and cyan ring around their picture. A Twitch viewer and
+  a TikTok viewer with the same name are two different players.
+- TikTok chat reaches Vibe TV a few seconds after it's typed, so while TikTok
+  LIVE is on, timed rounds (votes, trivia, this-or-that, typing) run 4 seconds
+  longer. Typing-race times are as they arrive, so TikTok players are a little
+  slower there.
+- While you're away, TikTok game moves (`2`, `!push`) aren't read out by text
+  to speech. Ordinary messages still are.
+- Starting and ending a break (`!brb`, `!back`) stays with you and your Twitch
+  mods.
 - A server restart in the middle of a break ends the break.

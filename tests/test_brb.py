@@ -293,3 +293,46 @@ def test_multiple_choice_play():
     assert r["correct"] == right - 1 and r["right"] == 2 and sum(r["counts"]) == 3
     assert [x["login"] for x in r["firsts"]] == ["bob", "cat"]
     assert {s["login"]: s["n"] for s in g.snapshot()["game"]["scores"]} == {"bob": 1, "cat": 1}
+
+
+async def test_tiktok_chat_plays_the_games(client, srv, monkeypatch):
+    said = []
+    monkeypatch.setattr(srv.speaker, "say", lambda text, who, **k: said.append(text) or (True, ""))
+    srv.S.data.update(brb_mode="one", brb_games={g: g == "polls" for g in B.GAMES})
+    srv.tiktok_chat({"user": "ann", "display": "Ann", "avatar": ""}, "1")      # not away: an ordinary message
+    assert said == ["1"]
+    srv.brb.start(5)
+    assert srv.brb.st["game"]["kind"] == "polls"
+    ann, twitch_ann = {"user": "Ann", "display": "Ann", "avatar": "https://p16.tiktokcdn.com/a.jpg"}, {"login": "ann", "name": "Ann", "avatar": ""}
+    srv.tiktok_chat(ann, "1")                                                   # a vote
+    srv.brb.chat(twitch_ann, "2")                                               # a Twitch Ann is someone else
+    srv.tiktok_chat(ann, "2")                                                   # one vote each
+    srv.tiktok_chat(ann, "!guess 3:30")
+    votes = srv.brb.st["game"]["votes"]
+    assert votes == {"tt:ann": 0, "ann": 1}
+    assert srv.brb.st["guesses"]["tt:ann"]["platform"] == "tiktok"
+    assert {f["login"]: f.get("platform") for f in srv.brb.st["feed"]} == {"tt:ann": "tiktok", "ann": None}
+    srv.tiktok_chat(ann, "great stream!")                                       # not a move: still read out
+    assert said == ["1", "great stream!"]
+    srv.brb.stop()
+
+
+def test_tiktok_gets_more_time_on_timed_rounds():
+    g, clock = make(brb_mode="one", brb_games={k: k == "trivia" for k in B.GAMES})
+    g.start(10)
+    plain = g.st["game"]["ends"] - clock()
+    g.stop()
+    g.slack = lambda: 4
+    g.start(10)
+    assert g.st["game"]["ends"] - clock() == plain + 4
+    g, clock = make(brb_mode="vote")
+    g.slack = lambda: 4
+    g.start(10)
+    assert g.st["game"]["ends"] - clock() == B.VOTE_SECONDS + 4
+
+
+def test_tiktok_players_in_an_arcade_game_keep_their_mark():
+    g, clock = make(brb_mode="one", brb_games={k: k == "pinata" for k in B.GAMES})
+    g.start(10)
+    assert g.chat({"login": "tt:ann", "name": "Ann", "avatar": "", "platform": "tiktok"}, "!whack")
+    assert g.st["game"]["arcade"].scores["tt:ann"]["platform"] == "tiktok"

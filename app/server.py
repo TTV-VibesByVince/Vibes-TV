@@ -1603,6 +1603,7 @@ rec = wrapped.Recorder(S, CONFIG / "wrapped.db", lambda: credits_ignored(S["cred
 twitch_live = TwitchLive(S, CONFIG / "twitch_login.json", lambda kind, d: twitch_event(kind, d),
                          on_raw=lambda kind, ev: rec.record("twitch", kind, ev))
 brb = BRB(S)
+TIKTOK_SLACK = 4            # seconds more on timed BRB rounds while TikTok LIVE is on: its chat comes a few seconds late
 BRB_SHOWN = {"tv": False}
 
 
@@ -1673,6 +1674,7 @@ def hook_up():
     brb.on_change = brb_changed
     brb.on_painting = session.painting
     brb.name = brb_name
+    brb.slack = lambda: TIKTOK_SLACK if tiktok.state == "live" else 0
     brb.on_recap = lambda recap, painting: rec.record("brb", recap, painting)
 
 
@@ -1866,12 +1868,17 @@ async def roulette_avatar(who, key):
 
 
 def tiktok_chat(who, text):
-    """TikTok LIVE chat: the roulette, then text to speech."""
+    """TikTok LIVE chat: the roulette, the BRB games, then text to speech."""
     if S["roulette_on"] and text.strip().startswith("!"):
         try:
             asyncio.get_running_loop().create_task(roulette_chat("tiktok", {"user": who, "text": text, "mod": False}))
         except RuntimeError:
             pass
+    if brb.phase == "away" and who.get("user"):
+        played = brb.chat({"login": "tt:" + who["user"].lower(), "name": who.get("display") or who["user"],
+                           "avatar": who.get("avatar") or "", "platform": "tiktok"}, text)
+        if played or text.strip().isdigit():
+            return None                         # a move in a game ("2", "!push"), or a refused one: not one to read out
     return speaker.say(text, who["display"], source="tiktok")
 
 

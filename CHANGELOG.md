@@ -10,6 +10,10 @@ working in later ones.
   live (you choose the number), a video plays over the stream overlay with
   their picture and name. Once per viewer per live; several take turns. See
   [TikTok LIVE](docs/tiktok.md#like-moments).
+- **TikTok chat plays the BRB games:** trivia, this-or-that, typing, the
+  vote, `!guess` and every arcade game, with a TikTok ring on their picture.
+  Timed rounds run 4 seconds longer while TikTok LIVE is on, since its chat
+  arrives late, and game moves aren't read out by text to speech.
 - **Green screens come out by themselves:** a video on a green background
   plays see-through on the overlay, keyed as it plays (`moments.js`), with no
   editing needed.

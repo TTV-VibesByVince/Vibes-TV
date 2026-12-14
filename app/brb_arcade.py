@@ -27,7 +27,8 @@ def color_for(login):
 
 
 def mini(who):
-    return {"login": who["login"], "name": who["name"], "avatar": who.get("avatar") or "", "c": color_for(who["login"])}
+    return {"login": who["login"], "name": who["name"], "avatar": who.get("avatar") or "", "c": color_for(who["login"]),
+            **({"platform": "tiktok"} if who.get("platform") == "tiktok" else {})}
 
 
 class Arcade:
