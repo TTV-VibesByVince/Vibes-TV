@@ -61,7 +61,7 @@ from tiktok_stats import TikTokStats
 from twitch_live import TwitchLive
 from tts import VOICE_RE, Speaker
 
-VERSION = "2.9"
+VERSION = "2.9.2"
 
 BASE = Path(__file__).parent
 STATIC = BASE / "static"
@@ -1521,6 +1521,28 @@ async def twitch_alert(kind, d):
     tv.dispatch(ev, limit=True)
 
 
+TASKS = set()
+
+
+def later(coro):
+    """Run it in the background (kept until it ends, so it can't be lost); errors are logged."""
+    async def run():
+        try:
+            await coro
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:
+            log.warning("background: %s", e)
+    task = asyncio.get_running_loop().create_task(run())
+    TASKS.add(task)
+    task.add_done_callback(TASKS.discard)
+    return task
+
+
+async def seen_later(d):
+    session.seen(await profile_for(d["user"]), d["role"])
+
+
 async def twitch_event(kind, d):
     """An event straight from Twitch (Connect Twitch): the alert (when it's
     set to come from Twitch), and the credits."""
@@ -1537,7 +1559,7 @@ async def twitch_event(kind, d):
             session.reset()
         return
     if kind == "seen":
-        session.seen(await profile_for(d["user"]), d["role"])
+        later(seen_later(d))                    # a lookup at Twitch: never hold up the chat behind it
         return
     if kind == "hype":
         if S["credits_source"] == "twitch":
@@ -1796,27 +1818,35 @@ async def roulette_chat(platform, d):
             game.add_time(int(r[1:]))
         else:
             game.start(rest)
+            log.info("roulette: %s opened a lobby (%s, %d winner%s)", login, game.prize or "no prize", game.needed, "" if game.needed == 1 else "s")
         return
     if word == "!claim":
         if game.claim(key):
             speaker.announce(f"{who.get('name') or who.get('display') or login} claimed it!") if S["roulette_voice"] else None
         return
-    if word != S["roulette_join"].lower() or game.phase != "lobby" or key in game.players or not login:
+    if word != S["roulette_join"].lower() or not login:
         return
-    if login in credits_ignored(S["credits_ignore"]):
-        return                                  # a bot
-    if platform == "twitch" and S["roulette_followers"] and not await follows_enough(d.get("user_id")):
-        return
+    why = ("no lobby open" + (f", the round is at '{game.phase}'" if game.phase != "idle" else "") if game.phase != "lobby"
+           else "already in" if key in game.players
+           else "a bot (the Credits tab's never list)" if login in credits_ignored(S["credits_ignore"])
+           else "")
+    if not why and platform == "twitch" and S["roulette_followers"] and not await follows_enough(d.get("user_id")):
+        why = "not following (followers only)"
     name = who.get("name") or who.get("display") or login
     person = {"key": key, "name": name, "login": login, "avatar": who.get("avatar") or "", "platform": platform,
               "from": shared, "color": d.get("color") or ""}
-    if game.join(person) is None and platform == "twitch" and not person["avatar"]:
-        profile = await profile_for(who)
-        if profile.get("avatar"):
-            person["avatar"] = profile["avatar"]
-            if key in game.players:
-                game.players[key]["avatar"] = profile["avatar"]
-                roulette_event("changed", None)
+    why = why or game.join(person)
+    if why:
+        log.info("roulette: %s (%s) can't join: %s", login, platform, why)
+    elif platform == "twitch" and not person["avatar"]:
+        later(roulette_avatar(who, key))        # their picture arrives a moment later; the join already counted
+
+
+async def roulette_avatar(who, key):
+    profile = await profile_for(who)
+    if profile.get("avatar") and key in game.players:
+        game.players[key]["avatar"] = profile["avatar"]
+        roulette_event("changed", None)
 
 
 def tiktok_chat(who, text):

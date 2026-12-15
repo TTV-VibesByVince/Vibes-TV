@@ -19,6 +19,7 @@ import json
 import logging
 import os
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 
 import aiohttp
@@ -33,6 +34,7 @@ SCOPES = ["user:read:chat", "moderator:read:followers", "bits:read", "channel:re
           "moderator:read:shoutouts",
           # for Wrapped (an older login works without these): who's in chat, channel point rewards, subscribers
           "moderator:read:chatters", "channel:read:redemptions", "channel:read:subscriptions"]
+LATE = 5                      # seconds: chat later than this is worth a line in the log
 RETRY = (5, 300)              # seconds to wait before reconnecting: first, longest
 
 
@@ -149,6 +151,7 @@ class TwitchLive:
 
     def __init__(self, settings, auth_path, on_event, on_raw=None):
         self.on_raw = on_raw              # on_raw(type, event): every event as Twitch sent it (Wrapped)
+        self.late_said = 0
         self.seen = collections.deque(maxlen=500)      # the ids of the last messages: Twitch may send one twice
         self.S = settings
         self.path = Path(auth_path)
@@ -375,6 +378,7 @@ class TwitchLive:
                     if mid and mid in self.seen:
                         continue
                     self.seen.append(mid)
+                    self.check_lag(meta.get("message_timestamp"))
                     await self.handle(meta.get("subscription_type", ""), payload.get("event") or {})
                 elif mtype == "session_reconnect":
                     return payload.get("session", {}).get("reconnect_url")
@@ -407,6 +411,19 @@ class TwitchLive:
         self.subscribed, self.missing, self.revoked = done, refused, {}
         if missing:
             log.warning("twitch: couldn't listen to %s", ", ".join(missing))
+
+    def check_lag(self, sent, now=None):
+        """Say so in the log (once a minute at most) when Twitch's messages reach us late."""
+        try:
+            whole, _, frac = sent.rstrip("Z").partition(".")      # Twitch sends nanoseconds; Python reads up to micro
+            at = datetime.fromisoformat(whole).replace(tzinfo=timezone.utc).timestamp() + float("0." + (frac or "0")[:6])
+            lag = (now or time.time()) - at
+        except (AttributeError, ValueError, TypeError):
+            return None
+        if lag >= LATE and time.time() - self.late_said >= 60:
+            self.late_said = time.time()
+            log.warning("twitch: chat and events are arriving %.0f seconds late", lag)
+        return lag
 
     async def handle(self, sub_type, event):
         self.last_event = int(time.time())

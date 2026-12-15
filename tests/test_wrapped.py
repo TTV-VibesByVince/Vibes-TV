@@ -700,6 +700,20 @@ def test_a_silent_chat_with_people_watching_needs_no_history(rec):
     assert len(issues(rec)) == 1 and "chat messages" in issues(rec)[0]
 
 
+def test_a_quiet_tiktok_chat_is_luck_and_says_tiktok(rec):
+    for i, msgs in enumerate([5, 5, 21, 0]):                          # a real channel's TikTok streams: a handful of messages each
+        stream(rec, i, platform="tiktok", messages=msgs, viewers=5)
+    rec.backup()
+    assert issues(rec) == []
+    for i in range(4, 14):
+        stream(rec, i, platform="tiktok", messages=8)
+    for i in range(14, 20):
+        stream(rec, i, platform="tiktok", messages=0, viewers=30)
+    rec.backup()
+    got = issues(rec)
+    assert len(got) == 1 and got[0].startswith("No TikTok chat messages in the last") and "TikTok streams" in got[0]
+
+
 async def test_follows_twitch_knows_about_and_we_dont(rec):
     def at(sec):
         import time as _t

@@ -420,3 +420,43 @@ async def test_settings_checks(client, srv):
         assert not (await (await client.post("/api/settings", json=bad)).json())["ok"], bad
     r = await (await client.post("/api/settings", json={"roulette_join": "!Enter", "roulette_curtain_url": "http://pc:8765/gif/avatar?url={avatar}&seconds=20"})).json()
     assert r["ok"]
+
+
+async def test_a_slow_twitch_doesnt_hold_up_joins(client, room, monkeypatch):
+    srv = room
+    stuck = asyncio.Event()                                            # Twitch never answers a lookup
+
+    async def lookup(ev):
+        await stuck.wait()
+    monkeypatch.setattr(srv.tv, "build_profile", lookup)
+    srv.PROFILES.clear()
+    await say(srv, "vibesbyvince", "!roulette $15 Vbucks gift card", mod=True)
+    for i in range(12):                                                # every one of them is new: a lookup each
+        await asyncio.wait_for(say(srv, f"viewer{i}", "!join"), 1)
+    assert srv.game.prize == "$15 Vbucks gift card" and len(srv.game.players) == 12
+    stuck.set()
+
+
+async def test_the_log_says_why_a_join_was_turned_away(client, room, caplog):
+    srv = room
+    caplog.set_level("INFO", logger=srv.log.name)
+    await say(srv, "ann", "!join")
+    await say(srv, "vibesbyvince", "!roulette $15 Vbucks gift card", mod=True)
+    await say(srv, "ann", "!join")
+    await say(srv, "ann", "!join")
+    await say(srv, "nightbot", "!join")
+    got = "\n".join(r.getMessage() for r in caplog.records if "roulette" in r.getMessage())
+    assert "ann (twitch) can't join: no lobby open" in got
+    assert "vibesbyvince opened a lobby ($15 Vbucks gift card, 1 winner)" in got
+    assert "ann (twitch) can't join: already in" in got and "nightbot (twitch) can't join: a bot" in got
+    assert got.count("can't join") == 3
+
+
+def test_late_twitch_messages_are_logged(srv, caplog):
+    tl = srv.twitch_live
+    tl.late_said = 0
+    t = 1797100000
+    assert tl.check_lag("2026-12-12T18:26:40.123456789Z", now=t + 0.623457) == pytest.approx(0.5, abs=.01)
+    assert tl.check_lag("2026-12-12T18:26:40Z", now=t + 12) == pytest.approx(12)
+    assert tl.check_lag("not a time") is None and tl.check_lag(None) is None
+    assert "arriving 12 seconds late" in caplog.text
