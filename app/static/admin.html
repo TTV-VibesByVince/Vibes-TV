@@ -653,7 +653,7 @@
     <label class="switch"><span>Show their picture and name</span><input type="checkbox" data-k="tiktok_like_moment_name"></label>
     <div class="grid2">
       <label class="f"><span>Show their name at <span class="hint">(seconds into the video, 0 = all the way through)</span></span><input type="number" data-k="tiktok_like_moment_reveal" min="0" max="60" step="0.1"></label>
-      <label class="f"><span>For <span class="hint">(seconds, then it fades)</span></span><input type="number" data-k="tiktok_like_moment_hold" min="1" max="15" step="0.5"></label>
+      <label class="f"><span>For <span class="hint">(seconds, 0 = until the video ends)</span></span><input type="number" data-k="tiktok_like_moment_hold" min="0" max="15" step="0.5"></label>
     </div>
     <p class="hint" style="margin-top:6px">Set it to the moment something happens in your video, like a balloon popping, so their name comes in with it.</p>
     <label class="f"><span>Video volume <b id="lmVolOut"></b></span><input type="range" data-k="tiktok_like_moment_volume" min="0" max="1" step="0.05" oninput="$('lmVolOut').textContent = Math.round(this.value * 100) + '%'"></label>

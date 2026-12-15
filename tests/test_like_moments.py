@@ -105,16 +105,19 @@ async def test_their_name_can_come_in_partway(client, moments, overlay):
     srv.like_moment({"name": "Ann", "avatar": "", "likes": 100})
     msg = await overlay.next("like_moment")
     assert "reveal" not in msg                                               # 0 = up the whole video, as before
-    srv.S.data.update(tiktok_like_moment_reveal=4.25, tiktok_like_moment_hold=2.5)
+    srv.S.data["tiktok_like_moment_reveal"] = 4.25                             # until the video ends (hold 0)
     assert srv.like_moment({"name": "Bob", "avatar": "", "likes": 100}) is None
-    assert srv.MOMENTS["queue"][-1]["seconds"] == pytest.approx(4.25 + 2.5 + srv.LIKE_FADE)
+    assert srv.MOMENTS["queue"][-1]["seconds"] == pytest.approx(4.25 + 1 + srv.LIKE_FADE)   # this test video is short
     msg = await overlay.next("like_moment", timeout=10)
-    assert msg["person"]["name"] == "Bob" and msg["reveal"] == 4.25 and msg["hold"] == 2.5
+    assert msg["person"]["name"] == "Bob" and msg["reveal"] == 4.25 and msg["hold"] == 0
+    srv.S.data["tiktok_like_moment_hold"] = 2.5                              # or a set time
+    srv.like_moment({"name": "Di", "avatar": "", "likes": 100})
+    assert srv.MOMENTS["queue"][-1]["seconds"] == pytest.approx(4.25 + 2.5 + srv.LIKE_FADE)
     srv.S.data["tiktok_like_moment_name"] = False                            # no name: nothing to reveal
     srv.MOMENTS["queue"].clear()
     srv.like_moment({"name": "Cy", "avatar": "", "likes": 100})
     assert "reveal" not in srv.MOMENTS["queue"][-1]["msg"]
     bad = await client.post("/api/settings", json={"tiktok_like_moment_reveal": -1, "tiktok_like_moment_hold": 99})
     assert bad.status == 400
-    ok = await client.post("/api/settings", json={"tiktok_like_moment_reveal": 4.2, "tiktok_like_moment_hold": 3})
+    ok = await client.post("/api/settings", json={"tiktok_like_moment_reveal": 4.2, "tiktok_like_moment_hold": 0})
     assert ok.status == 200 and srv.S["tiktok_like_moment_reveal"] == 4.2

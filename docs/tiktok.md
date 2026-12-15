@@ -96,7 +96,8 @@ Each viewer gets it once per live. Switch it on in Settings > **TikTok** >
 - **When their name shows:** with **Show their name at** left at 0, their
   picture and name are up for the whole video. Set it to the second something
   happens in your video, like a balloon popping, and their name comes in right
-  then, stays for the **For** seconds (2.5 by default) and fades out. To find
+  then and fades out with the end of the video. Set **For** to fade it sooner,
+  after that many seconds (0, the default, keeps it to the end). To find
   the second, play the video and pause it at that moment. For a balloon that
   pops at 4.3 seconds, set 4.3.
 - **Several at once:** they take turns. Up to five wait in line; more than

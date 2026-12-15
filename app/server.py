@@ -214,7 +214,7 @@ SCHEMA = {
     "tiktok_like_moment_place": (str, "center"),  # left | center | right
     "tiktok_like_moment_name": (bool, True),      # their picture and name on top
     "tiktok_like_moment_reveal": (float, 0.0),    # seconds into the video their name shows (0 = all the way through)
-    "tiktok_like_moment_hold": (float, 2.5),      # ... and for how long, when it shows partway
+    "tiktok_like_moment_hold": (float, 0.0),      # ... and for how long (0 = until the video ends)
     # Gift effects (3.0): what each TikTok gift sets off, by coins, with favourites on top
     "tiktok_gift_fx_on":    (bool,  False),
     "tiktok_gift_fx":       (dict,  {}),          # {"tiers": {small|medium|big|legendary: effect}, "favs": [{"gift", ...effect}]}
@@ -298,7 +298,7 @@ LIMITS = {"card_seconds": (2, 60), "raid_seconds": (4, 60),
           "tiktok_widget_count": (1, 10), "tiktok_widget_scale": (0.5, 2), "tiktok_widget_opacity": (0.2, 1),
           "tiktok_like_goal": (0, 1000000000), "credits_speed": (0.3, 3),
           "tiktok_like_moment_at": (10, 1000000), "tiktok_like_moment_volume": (0, 1),
-          "tiktok_like_moment_reveal": (0, 60), "tiktok_like_moment_hold": (1, 15), "tiktok_gift_fx_volume": (0, 1),
+          "tiktok_like_moment_reveal": (0, 60), "tiktok_like_moment_hold": (0, 15), "tiktok_gift_fx_volume": (0, 1),
           "brb_minutes": (1, 120), "brb_paint_minutes": (1, 10), "brb_arcade_minutes": (1, 10), "brb_poll_seconds": (15, 60), "brb_recap_seconds": (10, 300),
           "vibesmas_hype_volume": (0, 1)}
 TIER_EXTRA_SECONDS = {2: 2.0, 3: 4.0}   # bigger subs stay up a little longer
@@ -1987,7 +1987,7 @@ def like_moment(person, test=False):
     seconds = video["seconds"]
     if S["tiktok_like_moment_name"] and S["tiktok_like_moment_reveal"] > 0:     # their name at the pop, then a fade
         msg.update(reveal=S["tiktok_like_moment_reveal"], hold=S["tiktok_like_moment_hold"])
-        seconds = max(seconds, msg["reveal"] + msg["hold"] + LIKE_FADE)
+        seconds = max(seconds, msg["reveal"] + (msg["hold"] or 1) + LIKE_FADE)   # never cut short by a short video
     return queue_moment(msg, ["overlay"], seconds, skippable=True)
 
 
