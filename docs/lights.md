@@ -10,6 +10,14 @@ Vibe TV calls your lights itself: **don't** add light URLs to MixItUp.
 2. The lights stay that colour through the card and the clip.
 3. When the TV goes back to the logo, it calls the **Back-to-normal URL**.
 
+This works wherever the alert plays. An alert set to play only on the stream
+overlay (Stream overlay > **Where each alert plays**) sets the lights too,
+for as long as its card is up. To keep the room calm for those, switch off
+**Lights for alerts that only play on the stream overlay** on the Lights page.
+
+If a light call doesn't work, the Lights page shows the last call (when, the
+address and the answer), and Home lists it under **Needs a look**.
+
 The **Raid URL** (optional) is used instead of the card colour for raids,
 e.g. a sparkle effect in the raider's colour. The **Tier 2** and **Tier 3
 sub URLs** (optional) do the same for big subs and resubs, e.g. a gold

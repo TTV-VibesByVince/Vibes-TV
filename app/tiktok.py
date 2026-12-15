@@ -47,7 +47,10 @@ class TikTokWatcher:
         shares and chat (it runs the MixItUp command chosen for them).
     """
 
-    def __init__(self, settings, alert, chat=None, stats=None, command=None, record=None):
+    def __init__(self, settings, alert, chat=None, stats=None, command=None, record=None, liked=None, gifted=None, streak=None):
+        self.liked = liked
+        self.streak = streak            # streak(who, name, image, coins_each, count, done=False): a combo, tap by tap
+        self.gifted = gifted            # gifted(who, name, image, coins_each, count): a whole combo, once (gift effects)              # liked(who, before, after): one viewer's likes this live went from before to after
         self.record = record            # record(kind, who, **details): everything that happens (Wrapped)
         self.S = settings
         self.alert = alert
@@ -197,7 +200,12 @@ class TikTokWatcher:
     def like(self, who, count, total=None):
         self.note("like", who, count=count)
         if self.stats:
-            self.stats.like(who, count, total)
+            before, after = self.stats.like(who, count, total)
+            if self.liked and after > before:
+                try:
+                    self.liked(who, before, after)
+                except Exception as e:                  # a like moment must never stop the likes counting
+                    log.warning("tiktok: like moment failed: %s", e)
 
     def chat(self, who, text):
         self.counts["chat"] += 1
@@ -219,18 +227,32 @@ class TikTokWatcher:
         """A combo (tapping the same gift again and again) arrives as one
         event per tap while streaking; only the last one is shown, with the total."""
         if streaking:
+            self.tell_streak(who, name, image, coins_each, count)
             return None
+        self.tell_streak(who, name, image, coins_each, count, done=True)
         coins = max(0, int(coins_each)) * max(1, int(count))
         if self.stats:
             self.stats.gift(who, coins)     # every gift counts for top gifters, even small ones
         self.note("gift", who, gift=str(name)[:40], count=max(1, int(count)), coins=coins)
         self.run_command("gift", who, gift=str(name)[:40], count=max(1, int(count)), coins=coins)
+        if self.gifted:
+            try:
+                self.gifted(who, str(name)[:40], image, coins_each, max(1, int(count)))
+            except Exception as e:                  # an effect must never stop the alert
+                log.warning("tiktok: gift effect failed: %s", e)
         if coins < self.S["tiktok_min_coins"]:
             return None
         self.counts["gift"] += 1
         return self.alert({"type": "tiktok_gift", "platform": "tiktok", **who, "clip": False,
                            "gift": {"name": str(name)[:40], "image": image}, "count": max(1, int(count)),
                            "coins": coins})
+
+    def tell_streak(self, who, name, image, coins_each, count, done=False):
+        if self.streak:
+            try:
+                self.streak(who, str(name)[:40], image, coins_each, max(1, int(count)), done=done)
+            except Exception as e:                  # a counter must never stop the alert
+                log.warning("tiktok: streak counter failed: %s", e)
 
     def share(self, who):
         """Someone shared the live. No alert; it can run a MixItUp command (once per person every few minutes)."""

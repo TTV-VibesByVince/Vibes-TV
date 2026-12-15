@@ -74,7 +74,16 @@ def srv(monkeypatch):
         server.S, lambda ev: server.tv.dispatch(ev, limit=True),
         chat=lambda who, text: server.tiktok_chat(who, text),
         stats=server.tiktok_stats, command=lambda *a, **k: server.mixit.trigger(*a, **k),
-        record=lambda *a, **k: server.rec.record("tiktok", *a, **k)))
+        record=lambda *a, **k: server.rec.record("tiktok", *a, **k),
+        liked=lambda who, before, after: server.liked(who, before, after),
+        gifted=lambda *a: server.gifted(*a),
+        streak=lambda *a, **k: server.gift_streak(*a, **k)))
+    server.STREAKS.clear()
+    server.ACTIVITY.clear()
+    server.MOMENTS.update(task=None, lights_at=0.0)
+    server.MOMENTS["queue"].clear()
+    server.GIFTS_SEEN.clear()
+    server.GIFTS_SEEN_FILE.unlink(missing_ok=True)
     server.mixit.on_run = lambda kind: server.rec.record("command_ran", kind)
     monkeypatch.setattr(server, "GIFT_WINDOW", 0.4)
     monkeypatch.setattr(server, "ADMIN_PASSWORD", "")

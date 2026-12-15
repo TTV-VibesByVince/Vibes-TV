@@ -61,7 +61,7 @@ Follows and subscriptions use the follow and sub settings.
 
 Four see-through widgets, each its own Browser Source, with profile
 pictures. They update live and start over when a new TikTok live begins
-(or with **Settings > TikTok > Reset counts**, or `/tiktok/reset`).
+(or with **Settings > TikTok LIVE > Reset counts**, or `/tiktok/reset`).
 
 | Address | Widget | OBS source size |
 | --- | --- | --- |
@@ -79,6 +79,69 @@ made-up names.
 
 Leave **Shutdown source when not visible** off in OBS, so the numbers stay
 current.
+
+## Like moments
+
+When one viewer reaches so many likes in a live (100 by default), a video plays
+over your stream overlay with their TikTok picture, their name and "100 likes!".
+Each viewer gets it once per live. Switch it on in Settings > **TikTok** >
+**Like moments**.
+
+- **Video:** upload one there. A tall (9:16) video fits best. It plays on the
+  left, in the middle or on the right, at full height.
+- **Green screen:** leave **Take out the green screen** on for a video on a
+  green background, straight from a green-screen pack. Vibe TV removes the
+  green as it plays, so you don't need to edit the video first. Turn it off
+  for a video that's already see-through (a keyed .webm).
+- **Several at once:** they take turns. Up to five wait in line; more than
+  that at the same moment are skipped, so a flood of likes can't hold up
+  your overlay for minutes. Alerts don't wait for like moments, and like
+  moments don't wait for alerts.
+- TikTok sends likes in bursts, so the moment may come at 104 or 112 likes
+  rather than exactly 100. The card always says the number you set.
+- **Test it** plays one for a made-up viewer.
+
+## Gift effects
+
+Every TikTok gift can set off an effect on the stream overlay, on top of its
+alert. Switch it on in **Settings → TikTok LIVE → Gift effects**.
+
+**By coins.** Gifts fall into four sizes, by the total coins of the combo (a
+Rose sent 50 times in a row is one 50-coin gift, and plays once):
+
+| Size | Coins | Out of the box |
+|---|---|---|
+| Small | 1–99 | Hearts float up the sides |
+| Medium | 100–999 | Confetti |
+| Big | 1,000–9,999 | The gift's own picture rains down |
+| Legendary | 10,000+ | The gift rains down, and the lights flash |
+
+**Favourites.** Give any gift its own effect: pick it from the list (every gift
+your viewers have sent is there, with its picture and coins) or type its name.
+A favourite wins over its size.
+
+Each effect can be:
+
+- **Nothing**, **Hearts**, **Confetti** or **The gift rains down**
+- **A video** from the media folder (or upload one there and then). Videos
+  with a green screen have it taken out, like the like moments. Videos play
+  one at a time, and never get skipped, since someone paid for them.
+
+And for any of them:
+
+- **Lights**: the lights flash the gift's colour for 3 seconds. They never cut
+  into an alert on the TVs, and don't flicker more often than every 4 seconds.
+- **TVs too**: the effect also plays on the TV page, over whatever's showing.
+
+Each row has a **Test** button (save first). Tests play even with gift effects
+switched off.
+
+**Combo counter.** While someone taps the same gift again and again, a pill on
+the overlay shows their picture and name, the gift, and a ×count that bumps
+up with every tap. When the combo ends it glows gold for a moment and the
+gift's effect plays. Up to 4 show at once, stacked on the side you pick, and
+one that goes quiet for 6 seconds fades by itself. **Test a combo** plays a
+Rose ×25. Switch it off under **Combo counter** if you'd rather not have it.
 
 ## Test it
 

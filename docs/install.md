@@ -76,7 +76,7 @@ account lets it hear your channel's events straight from Twitch, for the
 [end credits](credits.md#with-twitch-connected): mods and VIPs who chat are
 added by themselves, and a new list starts when you go live.
 
-1. Settings > **Setup** > Twitch API > **Connect Twitch** (the keys must be
+1. Settings > **Twitch** > **Connect Twitch** (the keys must be
    saved first).
 2. On your phone or PC, open the **twitch.tv/activate** link shown, type the
    code, and approve what Vibe TV asks for: reading chat, followers, bits,
@@ -86,7 +86,7 @@ added by themselves, and a new list starts when you go live.
 ### Alerts straight from Twitch
 
 Once connected, each alert can play straight from Twitch instead of from
-MixItUp's request: Settings > Setup > **Alerts from Twitch**, tick the ones
+MixItUp's request: Settings > Twitch > **Alerts from Twitch**, tick the ones
 you want (or **Tick all**), and save.
 
 | Alert | From Twitch |

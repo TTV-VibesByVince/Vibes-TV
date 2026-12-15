@@ -8,12 +8,12 @@ you switch it on, in Settings > **Wrapped**.
 
 You'd be keeping information about your viewers for a year, so:
 
-- **Tell them.** The Wrapped tab has a notice to copy into your channel
+- **Tell them.** The Wrapped page has a notice to copy into your channel
   panels or a timed chat message.
 - **Anyone can leave.** `!wrapped off` in your Twitch or TikTok chat erases
   everything about that person, in the backups too, and they aren't recorded
   again unless they type `!wrapped on`. The channel's totals stay, without
-  them. You can also erase someone by name on the Wrapped tab. A copy you
+  them. You can also erase someone by name on the Wrapped page. A copy you
   downloaded earlier still has them: delete it or download a new one.
 - **Read Twitch's
   [Developer Agreement](https://legal.twitch.com/en/legal/developer-agreement/).**
@@ -23,7 +23,7 @@ You'd be keeping information about your viewers for a year, so:
 
 ## Start
 
-1. Connect Twitch on the **Setup** tab. If you connected before version 2.8,
+1. Connect Twitch on the **Twitch** page. If you connected before version 2.8,
    disconnect and connect again: it asks for three new permissions, all
    read-only: who's in chat, which channel point rewards are redeemed, and who
    subscribes. Without them, viewers who don't talk, rewards, or subscribers
@@ -81,8 +81,8 @@ channel's public Twitch ID.
 ## If data stops coming in
 
 Twitch and TikTok change things now and then. Wrapped watches for it, lists
-what's wrong at the top of its tab with what to do, and puts a red or yellow
-dot on the tab's name, which you can see from any settings tab:
+what's wrong at the top of its page with what to do, and puts a red or yellow
+dot next to Wrapped in the menu, and under Needs a look on Home:
 
 | | |
 | --- | --- |
@@ -95,9 +95,9 @@ dot on the tab's name, which you can see from any settings tab:
 **What's coming in** shows when each thing last arrived.
 
 It can't notice a number that's wrong but still there, or something that
-rarely happens on your channel going missing. A look at the tab after your
+rarely happens on your channel going missing. A look at the page after your
 first streams, and one a month, is worth it.
 
 What happens while Vibe TV is off, or Twitch is disconnected, can't be
-recovered. The Wrapped tab lists streams it missed (from your VODs), and says
+recovered. The Wrapped page lists streams it missed (from your VODs), and says
 when something needs a look.

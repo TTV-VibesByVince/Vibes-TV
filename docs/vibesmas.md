@@ -43,7 +43,7 @@ Settings > **Vibesmas**:
   quiet until the page has been clicked once.
 
 The **Try it** buttons send test alerts (they use the gift count, bits and
-raiders from the Alerts tab's test buttons).
+raiders from the Alerts page's test buttons).
 
 ## Hype train video
 
@@ -85,4 +85,4 @@ steam pink. OBS's browser source plays .webm transparency; some TV browsers
 don't, so keep a normal video for the TV.
 
 It plays when the hype train starts, not at each level. Test it with **Start
-a hype train** on the Vibesmas tab (then **End the hype train**).
+a hype train** on the Vibesmas Express page (then **End the hype train**).

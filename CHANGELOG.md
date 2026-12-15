@@ -4,6 +4,43 @@ What changed in each version of Vibe TV. The version is shown at the top of
 the settings page. MixItUp URLs that worked in an earlier version keep
 working in later ones.
 
+## 3.0 (2026-12-15)
+
+- **The lights follow shoutouts and raids on the stream overlay.** Before,
+  only alerts that played on the TV page changed the lights, so an alert set
+  to the overlay alone never did. Now it does, in the colour of the person's
+  picture (a switch on the Lights page turns it off). A light call that
+  fails shows on Home under Needs a look, and the Lights page says when,
+  where and what came back.
+- **A new look for Settings.** A menu down the side groups every page (On
+  stream, Games & giveaways, Connections, After the show), with dots for what
+  needs a look. **Home** shows what's connected, quick actions (start a
+  roulette, be right back, show a message, roll the credits, flash the
+  lights), anything that needs a look, and recent alerts and winners. Feature
+  pages keep their settings on the left and the live preview beside them, with
+  links to each part. **Search** (Ctrl K) finds any setting and jumps to it.
+  The save bar only shows when something changed, and names what. On a phone,
+  the menu slides in and a tab bar sits at the bottom. Old links (`#setup`,
+  `#tiktok`) still work.
+- **Like moments** (TikTok LIVE page): when one TikTok viewer reaches 100 likes in a
+  live (you choose the number), a video plays over the stream overlay with
+  their picture and name. Once per viewer per live; several take turns. See
+  [TikTok LIVE](docs/tiktok.md#like-moments).
+- **Gift effects:** each TikTok gift sets off an effect on the overlay by
+  its combo's coins (small, medium, big, legendary): hearts, confetti, the
+  gift's own picture raining down, or your own video (green screen keyed
+  out). Favourite gifts get their own effect, picked from every gift your
+  viewers have sent. Optional lights and TVs, and a Test button on each.
+  While someone's on a combo, a live counter (×37) counts up on the overlay
+  and turns gold when it ends.
+- **TikTok chat plays the BRB games:** trivia, this-or-that, typing, the
+  vote, `!guess` and every arcade game, with a TikTok ring on their picture.
+  Timed rounds run 4 seconds longer while TikTok LIVE is on, since its chat
+  arrives late, and game moves aren't read out by text to speech.
+- **Green screens come out by themselves:** a video on a green background
+  plays see-through on the overlay, keyed as it plays (`moments.js`), with no
+  editing needed.
+
 ## 2.9.2 (2026-12-13)
 
 - Roulette: `!join` counts the moment it arrives. Before, each new chatter's

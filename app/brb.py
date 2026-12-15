@@ -119,6 +119,7 @@ class BRB:
         self.on_recap = None            # called with the recap and the painting (or None) when you're back
         self.on_painting = None         # called with the finished painting when you're back
         self.name = lambda: "the streamer"
+        self.slack = lambda: 0          # extra seconds on timed rounds (TikTok chat arrives a few seconds late)
         self.used = {"trivia": set(), "polls": set(), "typing": set()}     # asked this server run
         self.st = None
 
@@ -219,7 +220,7 @@ class BRB:
             pool = [g for g in games if not st["played"] or g != st["played"][-1]] if len(games) > VOTE_OPTIONS else games
             options = self.rng.sample(pool, min(VOTE_OPTIONS, len(pool)))
             options.sort(key=games.index)
-            st["game"] = {"kind": "vote", "options": options, "votes": {}, "ends": self.clock() + VOTE_SECONDS}
+            st["game"] = {"kind": "vote", "options": options, "votes": {}, "ends": self.clock() + VOTE_SECONDS + self.slack()}
 
     def begin(self, kind):
         now = self.clock()
@@ -253,7 +254,7 @@ class BRB:
             return
         g["reveal"] = None
         if g["kind"] == "trivia":
-            g["ends"] = now + TRIVIA_SECONDS
+            g["ends"] = now + TRIVIA_SECONDS + self.slack()
             item = g["items"][g["i"]]
             if item.get("wrong"):                   # multiple choice: shuffle the options, everyone picks once
                 options = [item["shown"]] + item["wrong"]
@@ -262,10 +263,10 @@ class BRB:
             else:
                 g.update(options=None, correct=None, picks={})
         elif g["kind"] == "typing":
-            g.update(ends=now + TYPING_SECONDS, started=now, done=[])
+            g.update(ends=now + TYPING_SECONDS + self.slack(), started=now, done=[])
         else:
             poll_secs = max(10, min(60, int(self.S["brb_poll_seconds"] or 35)))
-            g.update(ends=now + poll_secs, votes={})
+            g.update(ends=now + poll_secs + self.slack(), votes={})
 
     # ── time passing ──
     def tick(self):
@@ -337,27 +338,30 @@ class BRB:
         return self.back()
 
     def chat(self, user, text):
-        """A chat message while you're away. user: {"login", "name", "avatar"}"""
+        """A chat message while you're away. user: {"login", "name", "avatar"} (+ "platform": "tiktok").
+        True if it was a move in a game (or a guess)."""
         if self.phase != "away":
-            return
+            return False
         text = (text or "").strip()
         login = (user.get("login") or "").lower()
         if not login or not text:
-            return
+            return False
         who = {"login": login, "name": user.get("name") or login, "avatar": user.get("avatar") or ""}
+        if user.get("platform") == "tiktok":
+            who["platform"] = "tiktok"
         if self.guess(who, text):
-            return
+            return True
         g = self.st["game"]
         if not g:
-            return
+            return False
         if "arcade" in g:
-            if g["arcade"].handle(who, text):
-                self.changed()
-            return
-        handled = {"vote": self.vote, "paint": self.paint, "trivia": self.answer, "typing": self.typed,
-                   "polls": self.poll_vote}[g["kind"]](g, who, text)
+            handled = g["arcade"].handle(who, text)
+        else:
+            handled = {"vote": self.vote, "paint": self.paint, "trivia": self.answer, "typing": self.typed,
+                       "polls": self.poll_vote}[g["kind"]](g, who, text)
         if handled:
             self.changed()
+        return bool(handled)
 
     def feed(self, who, what):
         self.st["feed"].insert(0, {**who, "what": what})
