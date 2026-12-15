@@ -4,6 +4,14 @@ What changed in each version of Vibe TV. The version is shown at the top of
 the settings page. MixItUp URLs that worked in an earlier version keep
 working in later ones.
 
+## 3.0.1 (2026-12-15)
+
+- **A like moment's name can come in with the pop.** Set **Show their name
+  at** (Settings > TikTok LIVE > Like moments) to the second something happens
+  in your video, like a balloon bursting, and the viewer's picture and name
+  appear right then and fade out with the end of the video (or sooner: **For**).
+  At 0, as before, their name is up for the whole video.
+
 ## 3.0 (2026-12-15)
 
 - **The lights follow shoutouts and raids on the stream overlay.** Before,

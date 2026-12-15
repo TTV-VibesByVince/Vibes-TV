@@ -6,7 +6,9 @@
      green-screen pack works with no editing. Returns { el, stop }.
    Moments.like(host, ev, { muted, lite })
      a like moment: ev = { video: {src, seconds, volume}, key, place: left|center|right,
-     name: show their name?, person: {name, avatar, likes} }.
+     name: show their name?, person: {name, avatar, likes}, reveal, hold }. With reveal
+     (seconds into the video), their name comes in then and fades with the end of the
+     video, or after hold seconds; without it, it's up for the whole video.
    Moments.gift(host, ev, { muted, lite })
      a gift effect: ev = { fx: hearts|confetti|rain|video, gift: {name, image}, count,
      and for a video: video, key, place }. Bursts play at once (a few at most);
@@ -337,15 +339,23 @@ void main() { v = vec2((p.x + 1.0) / 2.0, (1.0 - p.y) / 2.0); gl_Position = vec4
       const img = card.querySelector("img");
       if (img) img.onerror = () => { img.outerHTML = `<span class="mo-pic">${esc((p.name || "?").slice(0, 1).toUpperCase())}</span>`; };
     }
-    const timers = [];
-    const end = () => { timers.forEach(clearTimeout); box.remove(); if (opts.onDone) opts.onDone(); };
-    const player = video(col, { src: ev.video.src, key: !!ev.key, volume: ev.video.volume, muted: opts.muted, onDone: end });
+    const timers = [], reveal = ev.reveal > 0 ? ev.reveal : 0, hold = ev.hold > 0 ? ev.hold : 0;
+    const cardIn = reveal ? reveal * 1000 : 500;
+    const cardOut = reveal && hold ? (reveal + hold) * 1000                       // a set time
+      : Math.max(cardIn + 1000, (secs - 0.7) * 1000);                         // fades with the end of the video
+    let videoOver = false, cardOver = !card, gone = false;
+    const end = () => {                       // when the video and their name are both done
+      if (gone || !(videoOver && cardOver)) return;
+      gone = true; timers.forEach(clearTimeout); box.remove(); if (opts.onDone) opts.onDone();
+    };
+    const player = video(col, { src: ev.video.src, key: !!ev.key, volume: ev.video.volume, muted: opts.muted, onDone: () => { videoOver = true; end(); } });
     if (card) {
       col.appendChild(card);
-      timers.push(setTimeout(() => box.classList.add("on"), 500));
-      timers.push(setTimeout(() => box.classList.add("out"), Math.max(1500, (secs - 1) * 1000)));
+      timers.push(setTimeout(() => box.classList.add("on"), cardIn));
+      timers.push(setTimeout(() => box.classList.add("out"), cardOut));
+      timers.push(setTimeout(() => { cardOver = true; end(); }, cardOut + 700));
     }
-    timers.push(setTimeout(player.stop, (secs + 1.5) * 1000));     // never stuck on screen
+    timers.push(setTimeout(() => { player.stop(); videoOver = cardOver = true; end(); }, (Math.max(secs, (cardOut + 700) / 1000) + 1.5) * 1000));     // never stuck on screen
     return { el: box, stop: player.stop };
   }
 

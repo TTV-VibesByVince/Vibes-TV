@@ -93,6 +93,13 @@ Each viewer gets it once per live. Switch it on in Settings > **TikTok** >
   green background, straight from a green-screen pack. Vibe TV removes the
   green as it plays, so you don't need to edit the video first. Turn it off
   for a video that's already see-through (a keyed .webm).
+- **When their name shows:** with **Show their name at** left at 0, their
+  picture and name are up for the whole video. Set it to the second something
+  happens in your video, like a balloon popping, and their name comes in right
+  then and fades out with the end of the video. Set **For** to fade it sooner,
+  after that many seconds (0, the default, keeps it to the end). To find
+  the second, play the video and pause it at that moment. For a balloon that
+  pops at 4.3 seconds, set 4.3.
 - **Several at once:** they take turns. Up to five wait in line; more than
   that at the same moment are skipped, so a flood of likes can't hold up
   your overlay for minutes. Alerts don't wait for like moments, and like
