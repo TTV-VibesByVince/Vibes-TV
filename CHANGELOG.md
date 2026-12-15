@@ -4,7 +4,7 @@ What changed in each version of Vibe TV. The version is shown at the top of
 the settings page. MixItUp URLs that worked in an earlier version keep
 working in later ones.
 
-## 3.0 (in progress)
+## 3.0 (2026-12-15)
 
 - **The lights follow shoutouts and raids on the stream overlay.** Before,
   only alerts that played on the TV page changed the lights, so an alert set

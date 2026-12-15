@@ -61,7 +61,7 @@ from tiktok_stats import TikTokStats
 from twitch_live import TwitchLive
 from tts import VOICE_RE, Speaker
 
-VERSION = "2.9.2"
+VERSION = "3.0"
 
 BASE = Path(__file__).parent
 STATIC = BASE / "static"

@@ -523,7 +523,7 @@
     <div class="row"><button onclick="$('vxOvFile').click()">Upload a video</button><input type="file" id="vxOvFile" accept="video/webm,video/mp4,video/quicktime,.mov,.m4v" hidden></div>
     <label class="f"><span>Video volume <b id="vxVolOut"></b></span><input type="range" data-k="vibesmas_hype_volume" min="0" max="1" step="0.05" oninput="$('vxVolOut').textContent = Math.round(this.value * 100) + '%'"></label>
     <h2 style="margin-top:18px">Try it</h2>
-    <p class="hint">Save first. These use the test buttons' settings from the Alerts tab (gift count, bits, raiders).</p>
+    <p class="hint">Save first. These use the test buttons' settings from the Alerts page (gift count, bits, raiders).</p>
     <div class="grid2" style="grid-template-columns:repeat(auto-fill, minmax(150px, 1fr))">
       <button onclick="test('follow')">Follow</button><button onclick="test('sub')">Sub</button><button onclick="test('resub')">Resub</button>
       <button onclick="test('gift')">Gift subs</button><button onclick="test('bits')">Bits</button><button onclick="test('raid')">Raid</button>
@@ -542,7 +542,7 @@
     <div class="result" id="twRes"></div>
     <h3 class="sub">Connect your Twitch account <span class="chip" id="tlChip"><i></i><span>Not connected</span></span></h3>
     <p class="hint">Optional. Lets Vibe TV hear your channel's events straight from Twitch: mods and VIPs who chat go into the credits by themselves,
-      a new credits list starts when you go live, and the credits can be filled from Twitch directly (see the Credits tab).
+      a new credits list starts when you go live, and the credits can be filled from Twitch directly (see the Credits page).
       Your server connects out to Twitch; nothing is opened to the internet. Needs the Client ID and secret above, saved.</p>
     <div class="row" style="margin-top:10px" id="tlButtons"><button class="primary" onclick="twitchConnect()">Connect Twitch</button>
       <button class="danger" onclick="twitchDisconnect()" id="tlOff" hidden>Disconnect</button></div>
@@ -885,14 +885,14 @@
     <label class="switch"><span>Followers only<br><span class="hint">Twitch: only people who follow you can join. TikTok viewers always can.</span></span><input type="checkbox" data-k="roulette_followers"></label>
     <label class="f" style="max-width:320px"><span>… who've followed for at least <span class="hint">(days, 0 = any)</span></span><input type="number" data-k="roulette_follow_days" min="0" max="365" step="1"></label>
     <label class="switch"><span>Shared chat can join<br><span class="hint">When you share chat, people in the other channel can join too. Only you and your mods can run it.</span></span><input type="checkbox" data-k="roulette_shared"></label>
-    <label class="switch"><span>Say it out loud<br><span class="hint">"Ten seconds left to join!" and "And the winner is…", in the Text to speech voice (TikTok tab).</span></span><input type="checkbox" data-k="roulette_voice"></label>
+    <label class="switch"><span>Say it out loud<br><span class="hint">"Ten seconds left to join!" and "And the winner is…", in the Text to speech voice (Text to speech page).</span></span><input type="checkbox" data-k="roulette_voice"></label>
     <label class="switch"><span>Ticks and a chime<br><span class="hint">On the overlay, as the reel turns and lands.</span></span><input type="checkbox" data-k="roulette_sound"></label>
   </section>
 
   <section class="wide" data-tab="roulette">
     <h2>When someone wins</h2>
     <label class="switch"><span>The winner on the TV<br><span class="hint">WINNER above their picture, Congrats beneath, for 8 seconds.</span></span><input type="checkbox" data-k="roulette_tv"></label>
-    <label class="switch"><span>Lights flash their colour<br><span class="hint">Using the colour address on the Alerts tab.</span></span><input type="checkbox" data-k="roulette_lights"></label>
+    <label class="switch"><span>Lights flash their colour<br><span class="hint">Using the Card colour URL on the Lights page.</span></span><input type="checkbox" data-k="roulette_lights"></label>
     <label class="f"><span>Their picture on the Govee curtain <span class="hint">(Govee Light Controller V1.5+, blank for none)</span></span>
       <input type="text" class="mono" data-k="roulette_curtain_url" placeholder="http://192.168.1.50:8765/gif/avatar?url={avatar}&amp;seconds=20" spellcheck="false"></label>
     <label class="f"><span>MixItUp command to run <span class="hint">(it gets $roulettewinner, $rouletteprize, $rouletteplatform, $roulettenumber)</span></span><select id="rlCommand"></select></label>
@@ -906,7 +906,7 @@
     <h2>Wrapped <span class="chip" id="wrChip"><i></i><span>Off</span></span></h2>
     <p class="hint">Counts your year as it happens, for a Wrapped show at the end of it. It saves totals for each person and stream, and never what
       people say. The count starts the first time you switch it on. It listens to Twitch (Twitch &gt; <b>Connect Twitch</b>) and to TikTok LIVE if that's on.
-      Bots on the Credits tab's "never" list are left out.</p>
+      Bots on the Credits page's "never" list are left out.</p>
     <label class="switch"><span>Record my year<br><span class="hint">Switching it off pauses the count and keeps everything.</span></span><input type="checkbox" data-k="wrapped_on"></label>
     <div class="result" id="wrRes"></div>
     <div id="wrProblems"></div>
@@ -917,8 +917,8 @@
 
   <section class="wide" data-tab="wrapped">
     <h2>What's coming in</h2>
-    <p class="hint">When each thing last reached Vibe TV. If Twitch or TikTok changes something, or data that usually comes in stops, it's listed at the top of this tab,
-      and the Wrapped tab's name gets a red or yellow dot.</p>
+    <p class="hint">When each thing last reached Vibe TV. If Twitch or TikTok changes something, or data that usually comes in stops, it's listed at the top of this page,
+      Wrapped gets a red or yellow dot in the menu, and Home lists it under Needs a look.</p>
     <div id="wrSignals"></div>
   </section>
 
