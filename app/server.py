@@ -61,7 +61,7 @@ from tiktok_stats import TikTokStats
 from twitch_live import TwitchLive
 from tts import VOICE_RE, Speaker
 
-VERSION = "3.0"
+VERSION = "3.0.1"
 
 BASE = Path(__file__).parent
 STATIC = BASE / "static"
@@ -83,6 +83,7 @@ HEX_RE = re.compile(r"^[0-9a-fA-F]{6}$")
 VIDEO_EXT = {".mp4", ".webm", ".mov", ".m4v"}
 LIKE_PLACES = ("left", "center", "right")
 LIKE_QUEUE_MAX = 5           # like moments waiting their turn; more than that at once are skipped
+LIKE_FADE = 0.7            # seconds the like card takes to fade out
 LIKE_GAP = 0.6               # seconds between two moments (like moments, gift videos)
 GIFT_TIERS = (("small", 1), ("medium", 100), ("big", 1000), ("legendary", 10000))     # by the combo's total coins
 GIFT_FX = ("none", "hearts", "confetti", "rain", "video")
@@ -212,6 +213,8 @@ SCHEMA = {
     "tiktok_like_moment_volume": (float, 0.6),
     "tiktok_like_moment_place": (str, "center"),  # left | center | right
     "tiktok_like_moment_name": (bool, True),      # their picture and name on top
+    "tiktok_like_moment_reveal": (float, 0.0),    # seconds into the video their name shows (0 = all the way through)
+    "tiktok_like_moment_hold": (float, 2.5),      # ... and for how long, when it shows partway
     # Gift effects (3.0): what each TikTok gift sets off, by coins, with favourites on top
     "tiktok_gift_fx_on":    (bool,  False),
     "tiktok_gift_fx":       (dict,  {}),          # {"tiers": {small|medium|big|legendary: effect}, "favs": [{"gift", ...effect}]}
@@ -294,7 +297,8 @@ LIMITS = {"card_seconds": (2, 60), "raid_seconds": (4, 60),
           "tts_rate": (-50, 100), "tts_volume": (0, 1), "tts_max_chars": (20, 300), "tts_cooldown": (0, 600),
           "tiktok_widget_count": (1, 10), "tiktok_widget_scale": (0.5, 2), "tiktok_widget_opacity": (0.2, 1),
           "tiktok_like_goal": (0, 1000000000), "credits_speed": (0.3, 3),
-          "tiktok_like_moment_at": (10, 1000000), "tiktok_like_moment_volume": (0, 1), "tiktok_gift_fx_volume": (0, 1),
+          "tiktok_like_moment_at": (10, 1000000), "tiktok_like_moment_volume": (0, 1),
+          "tiktok_like_moment_reveal": (0, 60), "tiktok_like_moment_hold": (1, 15), "tiktok_gift_fx_volume": (0, 1),
           "brb_minutes": (1, 120), "brb_paint_minutes": (1, 10), "brb_arcade_minutes": (1, 10), "brb_poll_seconds": (15, 60), "brb_recap_seconds": (10, 300),
           "vibesmas_hype_volume": (0, 1)}
 TIER_EXTRA_SECONDS = {2: 2.0, 3: 4.0}   # bigger subs stay up a little longer
@@ -1980,7 +1984,11 @@ def like_moment(person, test=False):
     msg = {"type": "like_moment", "video": {**video, "volume": S["tiktok_like_moment_volume"]},
            "key": S["tiktok_like_moment_key"], "place": S["tiktok_like_moment_place"],
            "name": S["tiktok_like_moment_name"], "person": {**person, "test": test}}
-    return queue_moment(msg, ["overlay"], video["seconds"], skippable=True)
+    seconds = video["seconds"]
+    if S["tiktok_like_moment_name"] and S["tiktok_like_moment_reveal"] > 0:     # their name at the pop, then a fade
+        msg.update(reveal=S["tiktok_like_moment_reveal"], hold=S["tiktok_like_moment_hold"])
+        seconds = max(seconds, msg["reveal"] + msg["hold"] + LIKE_FADE)
+    return queue_moment(msg, ["overlay"], seconds, skippable=True)
 
 
 def queue_moment(msg, screens, seconds, skippable=False):
