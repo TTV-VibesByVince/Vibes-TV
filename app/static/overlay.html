@@ -9,7 +9,8 @@
 <link href="/static/fonts/fonts.css?v=3.0" rel="stylesheet">
 <link href="/static/shared.css" rel="stylesheet">
 <style>
-  /* The stream overlay: an OBS Browser Source (1920x1080). Fully transparent
+  /* The stream overlay: an OBS Browser Source (1920x1080, or 1080x1920 for a
+     vertical scene). Fully transparent
      until an alert plays; alerts are compact cards in one corner. */
   :root { --accent: #9146ff; --op: .85; --s: 1; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -143,6 +144,73 @@
   body[data-pos^="top"] #hypebanner { bottom: 9vh; }
   #hypebanner.show { animation: bannerIn 3s cubic-bezier(.2,1.2,.4,1) both; }
 
+  /* ── a tall canvas (3.2), like a vertical TikTok scene at 1080x1920 ──
+     Everything goes in one column, so nothing can cover anything else: combo
+     counters, big moments, small cards, the voice, alerts. It stays clear of
+     TikTok's own name bar (--tt) and its chat and buttons (--tb), and the
+     whole column shrinks when a lot happens at once (fitTall, below). */
+  #col, #colin, .colslot { display: contents; }
+  body.tall #col { display: block; position: absolute; left: 4vw; right: 4vw; top: var(--tt, 10vh); bottom: var(--tb, 30vh); z-index: 36; pointer-events: none; }
+  body.tall #colin { position: absolute; left: 0; top: 0; width: 100%; min-height: 100%; display: flex; flex-direction: column; align-items: center; gap: 1.4vh; transform-origin: 0 0; }
+  body.tall .colslot { display: flex; flex-direction: column; align-items: inherit; gap: 1.4vh; width: 100%; }
+  body.tall .colslot:empty { display: none; }
+  body.tall #colmid { flex: 1; justify-content: center; align-items: center; display: flex; }
+  body.tall #center, body.tall #cwrap { display: contents; }
+  body.tall #stage { position: static; transform: none; width: 100%; align-items: center; --in: inUp; --out: outDown; }
+  body.tall #side { position: static; transform: none; width: 100%; align-items: center; }
+  body.tall #stage:empty { display: none; }
+  body.tall #side:not(:has(.wtoast, #ttsbox.on)) { display: none; }
+  body.tall #welcomes:empty { display: none; }
+  body.tall[data-pos^="top"] #stage { order: -1; }
+  body.tall[data-pos^="top"] #hype, body.tall[data-pos^="top"] #hypebanner { order: -2; }
+
+  /* the hype train, at the top of the column */
+  body.tall #hype { position: relative; inset: auto; width: 100%; margin: 0; flex: none; transform: none; }
+  body.tall #hype:not(.on), body.tall.vxhype #hype, body.tall #hypebanner:not(.show) { display: none; }
+  body.tall #hypebanner { position: static; font-size: 4.4vh; line-height: 1.1; }
+
+  /* long names and texts take a second line instead of being cut off */
+  body.tall .oname, body.tall .osub, body.tall .mo-vcard .mo-vtitle, body.tall .mo-hiname, body.tall .wtoast .wn {
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow: hidden; overflow-wrap: anywhere; max-width: 100%; text-overflow: clip; }
+  body.tall .mo-hiname.long { -webkit-line-clamp: 3; }
+
+  /* alerts */
+  body.tall .ocard { max-width: 100%; padding: 1.5vh 2.6vh 1.5vh 1.5vh; gap: 1.9vh; }
+  body.tall .ocard[data-kind="raid"] { padding-top: 2.6vh; } body.tall .ocard[data-tier="3"] { padding-top: 3.4vh; }
+  body.tall .oav { width: 10.5vh; height: 10.5vh; }
+  body.tall .okick { white-space: normal; font-size: 2vh; letter-spacing: .08em; }
+  body.tall .otitle { font-size: 3.4vh; } body.tall .oname { font-size: 3.6vh; line-height: 1.1; } body.tall .osub, body.tall .omsg { font-size: 2.1vh; }
+  body.tall .omsg, body.tall .orow, body.tall .ocard .etext { max-width: 100%; }
+  body.tall .oname .ptag { font-size: 1.4vh; }
+  body.tall #cwrap .ocard { flex-direction: column; text-align: center; gap: 1.8vh; padding: 3vh 4vh 3.4vh; min-width: 70%; }
+  body.tall #cwrap .oav { width: 15vh; height: 15vh; }
+  body.tall #cwrap .otext { align-items: center; max-width: 100%; }
+  body.tall #cwrap .otitle, body.tall #cwrap .orow, body.tall #cwrap .okick { justify-content: center; }
+  body.tall #cwrap .otitle { font-size: 4.2vh; } body.tall #cwrap .oname { font-size: 4.6vh; } body.tall #cwrap .osub { font-size: 2.5vh; }
+  body.tall .oclip { width: 100%; }
+
+  /* first-time chatters on Twitch, and the voice */
+  body.tall .wtoast, body.tall #ttsbox { max-width: 100%; }
+  body.tall #ttsbox .tbody span { -webkit-line-clamp: 3; }
+
+  /* TikTok moments (moments.js), in the column instead of corners */
+  body.tall .mo-streaks { position: static; flex-direction: column; align-items: center; width: 100%; gap: 1vh; }
+  body.tall .mo-streaks:empty { display: none; }
+  body.tall .mo-streaks.left { align-items: flex-start; } body.tall .mo-streaks.right { align-items: flex-end; }
+  body.tall .mo-vcard { position: relative; inset: auto; margin: 0; max-width: 100%; }
+  body.tall .mo-hi { position: relative; inset: auto; display: block; max-width: 100%; }
+  body.tall .mo-hibox { padding: 2.4vh 4.5vh 2.8vh; max-width: 100%; }
+  body.tall .mo-hi .mo-pic { width: 13vh; height: 13vh; font-size: 6vh; border-width: .6vh; }
+  body.tall .mo-wave { font-size: 5.4vh; right: -2.4vh; }
+  body.tall .mo-hititle { font-size: 5.4vh; } body.tall .mo-hiname { font-size: 3.9vh; } body.tall .mo-hiline { font-size: 2.6vh; } body.tall .mo-hinext { font-size: 2.1vh; margin-top: 1.1vh; }
+  body.tall .mo-card { bottom: calc(var(--tb, 30vh) + 2vh); }
+  body.tall .mo-video canvas, body.tall .mo-video video { object-fit: contain; }
+
+  /* the roulette takes the middle of the column; the Vibesmas train runs above TikTok's chat */
+  body.tall #rl { position: relative; left: auto; top: auto; margin: 0; flex: none; transform: none; zoom: min(var(--rls, 1), 1.15); /* its Size, as far as it fits */ }
+  body.tall #rl.off { display: none; }
+  body.tall .vx-layer { bottom: var(--tb, 30vh); }
+
   /* lite: no glows or blurs (rarely needed for OBS, but kept consistent) */
   body.lite .ocard, body.lite .oclip { box-shadow: none; }
   body.lite .oav img.pic { box-shadow: 0 0 0 .45vh var(--accent); }
@@ -163,12 +231,18 @@
 <iframe id="big" title="" allowtransparency="true" tabindex="-1" aria-hidden="true"></iframe>
 <div id="scrim"></div>
 <canvas id="fx"></canvas>
-<div id="stage"></div>
-<div id="center"><div id="cwrap"></div></div>
-<div id="side"><div id="welcomes"></div><div id="ttsbox"></div></div>
+<!-- one column on a tall canvas; on a wide one the column isn't there, and everything has its own corner -->
+<div id="col"><div id="colin">
 <div id="hype"><span class="htitle" id="hypetitle">HYPE TRAIN</span><span class="hlevel" id="hypelevel">LEVEL 1</span>
   <div class="htrack"><div class="hfill" id="hypefill"></div></div><span class="hpct" id="hypepct"></span></div>
 <div id="hypebanner"></div>
+<div class="colslot" id="colstreaks"></div>
+<div class="colslot" id="coltop"></div>
+<div class="colslot" id="colmid"><div id="center"><div id="cwrap"></div></div></div>
+<div class="colslot" id="collow"></div>
+<div id="side"><div id="welcomes"></div><div id="ttsbox"></div></div>
+<div id="stage"></div>
+</div></div>
 
 <script src="/static/shared.js"></script>
 <script src="/static/vibesmas.js"></script>
@@ -176,6 +250,30 @@
 <script src="/static/moments.js"></script>
 <script>
 const stage = $("stage");
+/* ── a tall canvas: where things go, and shrinking when it's crowded ── */
+const tallQuery = matchMedia("(max-aspect-ratio: 1/1)"), TALL = tallQuery.matches;
+tallQuery.addEventListener("change", () => location.reload());
+document.body.classList.toggle("tall", TALL);
+const slot = id => TALL ? $(id) : document.body;
+const TALL_SIZE = .85;                          // of the wide layout's sizes: a phone shows the whole width
+let tallScale = 1;                              // the Size setting
+function fitTall() {
+  if (!TALL) return;
+  const col = $("col"), box = $("colin"), room = col.clientHeight;
+  let z = TALL_SIZE * tallScale;
+  for (let i = 0; i < 5; i++) {
+    box.style.width = box.style.minHeight = 100 / z + "%";
+    box.style.transform = `scale(${z})`;
+    const need = box.offsetHeight * z;
+    if (need <= room + 2 || z <= .35) break;
+    z = Math.max(.35, z * room / need * .99);
+  }
+}
+if (TALL) {
+  new MutationObserver(fitTall).observe($("colin"), { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
+  addEventListener("resize", fitTall);
+  document.addEventListener("load", fitTall, true);      // a picture that arrived late
+}
 let card = null, clipBox = null, outTimer = null;
 
 // Small badges drawn next to the avatar, one per kind of alert
@@ -202,6 +300,10 @@ function applyConfig(info) {
   document.body.dataset.pos = o.position || "bottom-left";
   document.documentElement.style.setProperty("--s", o.scale || 1);
   document.documentElement.style.setProperty("--op", o.opacity ?? .85);
+  document.documentElement.style.setProperty("--tt", (o.tall_top ?? 10) + "vh");
+  document.documentElement.style.setProperty("--tb", (o.tall_bottom ?? 30) + "vh");
+  tallScale = o.scale || 1;
+  fitTall();
 }
 
 /* ── building a card ──────────────────────────────────────────────── */
@@ -485,7 +587,8 @@ addEventListener("message", e => {
 });
 function endBig() { if (bigOn) { toBig({ type: "logo" }); bigOn = false; } }
 
-Roulette.mount(document.body, { muted: PREVIEW, lite: LITE });
+Roulette.mount(slot("colmid"), { muted: PREVIEW, lite: LITE });
+const shorter = ev => ({ ...ev, seconds: Math.min(ev.seconds || 6, 4.5) });     // big moments cover more of a tall stream
 openSocket("overlay", ev => {
   if (ev.type === "hello" || ev.type === "logo_src") {
     applyConfig(ev);
@@ -498,6 +601,7 @@ openSocket("overlay", ev => {
     Vibesmas.run(document.body, ev.train, { dir: VX.dir, sound: VX.sound, muted: PREVIEW });
   }
   else if (CARD_TYPES.includes(ev.type) || ev.type === "message") {
+    if (TALL && ev.size === "full") ev.size = "centre";      // the TV's animations are drawn for a wide screen
     if (ev.size === "full") { hideCard(true); bigOn = true; toBig(ev); }
     else { endBig(); playCard(ev); }
   }
@@ -514,10 +618,10 @@ openSocket("overlay", ev => {
   else if (ev.type === "roulette") Roulette.update(ev);       // the giveaway, in the middle (roulette.js)
   else if (ev.type === "like_moment") Moments.like(document.body, ev, { muted: PREVIEW, lite: LITE });   // a TikTok viewer's likes (moments.js)
   else if (ev.type === "gift_fx") Moments.gift(document.body, ev, { muted: PREVIEW, lite: LITE });        // a TikTok gift's effect
-  else if (ev.type === "viewer_card") Moments.viewer(document.body, ev);                                   // welcome back, a share, a streak, !watchtime
-  else if (ev.type === "viewer_welcome") Moments.welcome(document.body, ev, { lite: LITE });               // a first-timer, or back after a while
-  else if (ev.type === "goal") Moments.goal(document.body, ev, { lite: LITE });                             // a like or share goal reached
-  else if (ev.type === "gift_streak") Moments.streak(document.body, ev);                                    // a combo's live ×count
+  else if (ev.type === "viewer_card") Moments.viewer(slot((ev.place || "").startsWith("top") ? "coltop" : "collow"), ev);                                   // welcome back, a share, a streak, !watchtime
+  else if (ev.type === "viewer_welcome") Moments.welcome(slot("colmid"), TALL ? shorter(ev) : ev, { lite: LITE, burst: document.body });               // a first-timer, or back after a while
+  else if (ev.type === "goal") Moments.goal(slot("colmid"), TALL ? shorter(ev) : ev, { lite: LITE, burst: document.body });                             // a like or share goal reached
+  else if (ev.type === "gift_streak") Moments.streak(slot("colstreaks"), ev);                                    // a combo's live ×count
   else if (ev.type === "tts") showTts(ev);
   else if (ev.type === "tts_end") hideTts();
   else if (ev.type === "reload") location.reload();

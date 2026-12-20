@@ -62,7 +62,7 @@ from viewers import Viewers, duration, key_of
 from twitch_live import TwitchLive
 from tts import VOICE_RE, Speaker
 
-VERSION = "3.1"
+VERSION = "3.2"
 
 BASE = Path(__file__).parent
 STATIC = BASE / "static"
@@ -173,6 +173,8 @@ SCHEMA = {
     "overlay_seconds":      (float, 6.0),         # how long each overlay alert stays up
     "overlay_clips":        (bool,  False),       # clips also play on the overlay (off: no double audio)
     "overlay_sizes":        (dict,  {}),          # event -> "compact" | "centre" | "full", see SIZE_DEFAULTS
+    "overlay_tall_top":     (float, 10.0),        # a vertical canvas: % kept clear at the top (TikTok's name bar)
+    "overlay_tall_bottom":  (float, 30.0),        # ... and at the bottom (TikTok's chat and buttons)
     "overlay_darken":       (float, 0.5),         # how dark the stream gets behind full-screen alerts (0 = not at all)
     # TikTok LIVE (optional): follows, subs and gifts from your own live, via TikTokLive
     "tiktok_enabled":       (bool,  os.getenv("TIKTOK_ENABLED", "0") == "1"),
@@ -205,6 +207,7 @@ SCHEMA = {
     "tts_format":           (str,   "{name} says {message}"),
     "tts_max_chars":        (float, 150.0),       # longer messages are cut
     "tts_cooldown":         (float, 15.0),        # seconds before the same person is read again
+    "tts_max_age":          (float, 20.0),        # seconds a chat message may wait to be read; then it's skipped
     "tts_blocked":          (str,   ""),          # words (comma or line separated): messages with them aren't read
     "tts_show_text":        (bool,  True),        # show what's being read on the overlay
     # TikTok widgets (/tiktok/likes, /likers, /gifters, /combined)
@@ -314,12 +317,13 @@ LIMITS = {"card_seconds": (2, 60), "raid_seconds": (4, 60),
           "sub_seconds": (3, 60), "bits_seconds": (3, 60), "welcome_seconds": (2, 30),
           "streak_seconds": (3, 60), "modiversary_seconds": (4, 60), "gigantify_seconds": (3, 60),
           "overlay_scale": (0.5, 2), "overlay_opacity": (0.2, 1), "overlay_seconds": (2, 30), "overlay_darken": (0, 0.9),
+          "overlay_tall_top": (0, 30), "overlay_tall_bottom": (0, 50),
           "tiktok_cmds_per": (1, 8), "tiktok_cmds_seconds": (1.5, 60), "tiktok_cmds_lightning_seconds": (2, 120), "tiktok_cmds_scale": (0.5, 3),
           "tiktok_cmds_opacity": (0, 1),
           "roulette_lobby": (10, 600), "roulette_min": (1, 100), "roulette_claim": (0, 600), "roulette_skip": (0, 10),
           "roulette_follow_days": (0, 365), "roulette_big": (0, 1000), "roulette_scale": (0.4, 2.5),
           "tiktok_min_coins": (0, 1000000), "tiktok_command_gift_coins": (0, 1000000),
-          "tts_rate": (-50, 100), "tts_volume": (0, 1), "tts_max_chars": (20, 300), "tts_cooldown": (0, 600),
+          "tts_rate": (-50, 100), "tts_volume": (0, 1), "tts_max_chars": (20, 300), "tts_cooldown": (0, 600), "tts_max_age": (5, 120),
           "tiktok_widget_count": (1, 10), "tiktok_widget_scale": (0.5, 2), "tiktok_widget_opacity": (0.2, 1),
           "tiktok_like_goal": (0, 1000000000), "credits_speed": (0.3, 3),
           "tiktok_goal_volume": (0, 1), "tiktok_welcome_lives": (1, 50), "tiktok_welcome_days": (1, 365), "tiktok_welcome_learn": (0, 20),
@@ -750,7 +754,8 @@ def logo_url():
 
 def overlay_info():
     return {"position": S["overlay_position"], "scale": S["overlay_scale"],
-            "opacity": S["overlay_opacity"], "seconds": S["overlay_seconds"], "darken": S["overlay_darken"]}
+            "opacity": S["overlay_opacity"], "seconds": S["overlay_seconds"], "darken": S["overlay_darken"],
+            "tall_top": S["overlay_tall_top"], "tall_bottom": S["overlay_tall_bottom"]}
 
 
 def screen_info():
@@ -2157,12 +2162,13 @@ def greet(v):
     if v["arrived"] and v["before"] and S["tiktok_welcome_away"] and v["away"] >= S["tiktok_welcome_days"] * 86400:
         big_card("away", v, "Welcome back!", "We missed you!")
     elif v["arrived"] and S["tiktok_welcome_back"] and v["before"] >= S["tiktok_welcome_lives"] and not (v["grew"] and S["tiktok_streaks_on"] and loyal(v["streak"])):
-        small_card("back", v, f"Welcome back, {v['name']}!", f"{v['streak']} lives in a row" if v["streak"] > 1 and v["grew"] else "Good to see you")
+        small_card("back", v, f"Welcome back, {v['name']}!", f"On a {v['streak']} Stream streak!" if v["streak"] > 1 and v["grew"] else "Good to see you",
+                   {"count": v["streak"]} if v["streak"] > 1 and v["grew"] else None)
     if v["grew"] and S["tiktok_streaks_on"] and loyal(v["streak"]):
         q = CARDS["queue"]                          # their "welcome back" still waiting: this one says it better
         for m in [m for m in q if m["card"] == "back" and m["person"]["name"] == v["name"]]:
             q.remove(m)
-        small_card("streak", v, v["name"], f"{v['streak']} lives in a row!", {"count": v["streak"]})
+        small_card("streak", v, v["name"], f"is on a {v['streak']} Stream streak!", {"count": v["streak"]})
 
 
 def watch_card(person, watched, visits, streak):
@@ -3310,9 +3316,9 @@ async def api_test_tiktok(request):
         elif kind == "away":
             why = big_card("away", p, "Welcome back!", "We missed you!")
         elif kind == "back":
-            why = small_card("back", p, f"Welcome back, {p['name']}!", "4 lives in a row")
+            why = small_card("back", p, f"Welcome back, {p['name']}!", "On a 4 Stream streak!", {"count": 4})
         elif kind == "streak":
-            why = small_card("streak", p, p["name"], "5 lives in a row!", {"count": 5})
+            why = small_card("streak", p, p["name"], "is on a 5 Stream streak!", {"count": 5})
         elif kind == "share_card":
             why = share_card(p, tiktok_stats.data["shares"] + 1)
         else:

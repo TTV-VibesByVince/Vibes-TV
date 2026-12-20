@@ -70,6 +70,31 @@ The **Live preview** at the top of the settings page has a **TV / Stream
 overlay** switch. The overlay preview sits on a stand-in game scene so you
 can see what's see-through.
 
+## A vertical canvas (TikTok)
+
+For a vertical scene, add a second **Browser** source with the same address,
+**Width** `1080` and **Height** `1920`. The overlay sees that it's tall and
+switches to its own layout; there's nothing to turn on.
+
+- **Everything is in one column**, so nothing covers anything else: the hype
+  train and combo counters at the top, big moments and the roulette in the
+  middle, then small cards, the voice and alerts. When a lot happens at once,
+  the whole column gets a little smaller.
+- **Long names take a second line** instead of being cut off.
+- **It stays clear of what TikTok shows over your stream**: 10% at the top (the
+  name bar) and 30% at the bottom (chat and buttons). Change both under
+  **Settings > Stream overlay > On a vertical canvas**.
+- **Big welcomes and goals** are up for 4.5 seconds instead of 6.
+- **Full screen alerts play as Centre ones.** The TV's animations are drawn for
+  a wide screen.
+- **Position**: a top one puts alerts at the top of the column, a bottom one at
+  the bottom. The same goes for where small TikTok cards show.
+
+Tick **Vertical** under the live preview to see it, with TikTok's parts striped.
+
+If you have both a wide and a vertical overlay in the same OBS, both play
+sounds, the voice included. Mute one of them in the audio mixer.
+
 ## Choose how big each alert is
 
 Next to each alert in **Where each alert plays** is its **Size on stream**:

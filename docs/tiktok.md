@@ -182,9 +182,11 @@ switch, and they all play on the stream overlay:
 | **Welcome! First time here!** | The first time ever someone chats | Big |
 | **Welcome back!** | Someone comes in after 30 days away (you pick) | Big |
 | **Welcome back, Ann!** | A regular comes in: at least 3 lives before (you pick) | Small |
-| **5 lives in a row!** | At 3, 5, 10, 15, 25, 50, 75, 100 and then every 50 | Small |
+| **Ann is on a 5 Stream streak!** (with a little fire) | At 3, 5, 10, 15, 25, 50, 75, 100 and then every 50 | Small |
 | **Ann shared the LIVE!** | A share, with the share goal if you have one | Small |
 
+- **On a vertical canvas** they get [their own layout](overlay.md#a-vertical-canvas-tiktok),
+  clear of TikTok's chat and buttons.
 - Several at once **queue up**. Gifts and goals go ahead of waiting welcomes.
 - **It learns first.** For the first 3 lives nobody is called new, so your
   regulars aren't greeted as strangers. If you record

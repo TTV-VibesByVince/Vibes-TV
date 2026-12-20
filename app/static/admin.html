@@ -152,6 +152,13 @@
   .preview.ov::before { content: "GAME / CAMERA"; position: absolute; top: 38%; width: 100%; text-align: center; font: 900 clamp(18px, 4vw, 40px) "Outfit", sans-serif;
     letter-spacing: .2em; color: rgba(255,255,255,.18); }
   .preview.ov iframe { background: transparent; }
+  .preview.tall { aspect-ratio: 9 / 16; width: min(100%, 340px); margin: 0 auto; }
+  .preview.tall iframe { width: 1080px; height: 1920px; }
+  /* what TikTok puts over the stream: hidden unless the preview is vertical */
+  .pvtt { display: none; position: absolute; left: 0; right: 0; z-index: 2; pointer-events: none; place-items: center; text-align: center; padding: 4px;
+    font-size: 12px; color: rgba(255,255,255,.75); background: repeating-linear-gradient(-45deg, rgba(0,0,0,.34) 0 8px, rgba(0,0,0,.2) 8px 16px); }
+  .preview.tall .pvtt { display: grid; }
+  #pvTop { top: 0; border-bottom: 1px dashed rgba(255,255,255,.5); } #pvBottom { bottom: 0; border-top: 1px dashed rgba(255,255,255,.5); }
   .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; margin-left: auto; }
   .seg button { border: 0; border-radius: 0; padding: 6px 12px; font-size: 13px; background: transparent; }
   .seg button.on { background: var(--accent); color: #fff; }
@@ -361,7 +368,8 @@
   <section data-tab="home alerts overlay tiktok credits brb vibesmas roulette" id="pvSection">
     <h2>Live preview <span class="seg" id="pvSeg"><button class="on" data-pv="tv">TV</button><button data-pv="overlay">Stream overlay</button><button data-pv="tiktok">TikTok</button><button data-pv="credits">Credits</button><button data-pv="brb">BRB</button></span></h2>
     <p class="hint" id="pvHint">What the TV shows right now. Test buttons play on every connected TV.</p>
-    <div class="preview" id="pv"><iframe id="pvframe" src="/tv?preview=1" title="TV preview"></iframe></div>
+    <div class="preview" id="pv"><iframe id="pvframe" src="/tv?preview=1" title="TV preview"></iframe><div class="pvtt" id="pvTop"><span>TikTok's name bar</span></div><div class="pvtt" id="pvBottom"><span>TikTok's chat and buttons</span></div></div>
+    <label class="switch" id="pvTallRow" hidden><span>Vertical<br><span class="hint">A 1080 x 1920 canvas, like a TikTok scene. The striped parts are kept clear.</span></span><input type="checkbox" id="pvTall"></label>
     <div class="row" id="pvReplayRow" hidden style="margin-top:10px"><button onclick="frame.contentWindow.postMessage({ type: 'credits_replay' }, location.origin)">Replay preview</button>
       <span class="hint">Only here: the credits in OBS aren't touched.</span></div>
     <label class="f" id="pvBrbRow" hidden style="margin-top:12px"><span>Show</span><select id="pvBrb">
@@ -566,7 +574,7 @@
       No logo, no background: it's empty between alerts. It has its own queue, so it never waits for a TV clip.</p>
     <label class="f"><span>Overlay address</span><div class="row"><input type="text" class="mono" id="ovUrl" readonly><button onclick="copy($('ovUrl').value)">Copy</button><a class="btn" id="ovOpen" target="_blank">Open</a></div></label>
     <ul class="tips">
-      <li>In OBS, add a <b>Browser</b> source with this address, <b>Width 1920</b> and <b>Height 1080</b>. No custom CSS needed: the page is already transparent.</li>
+      <li>In OBS, add a <b>Browser</b> source with this address, <b>Width 1920</b> and <b>Height 1080</b> (<b>1080</b> and <b>1920</b> for a vertical TikTok scene). No custom CSS needed: the page is already transparent.</li>
       <li>Turn <b>Shutdown source when not visible</b> off, so it stays connected when you switch scenes.</li>
       <li>Want the alert sounds on stream? Tick <b>Control audio via OBS</b>. Clips are off on the overlay by default so their sound doesn't play twice.</li>
     </ul>
@@ -584,6 +592,13 @@
       <label class="f"><span>Each alert (seconds)</span><input type="number" data-k="overlay_seconds" min="2" max="30" step="0.5"></label>
     </div>
     <label class="switch"><span>Stream overlay: play a clip after shoutouts and raids<br><span class="hint">On the overlay only, separate from the TV's switch. Off by default, so a clip's sound doesn't play twice (from the TV in your room and on stream). Full-screen alerts play it full screen; the others in a small player.</span></span><input type="checkbox" data-k="overlay_clips"></label>
+    <h3 class="sub">On a vertical canvas</h3>
+    <p class="hint">A Browser source that's taller than it is wide, like 1080 x 1920 for TikTok, gets its own layout by itself: everything in one column, so nothing
+      covers anything else. Keep it clear of what TikTok shows over your stream. Tick <b>Vertical</b> under the preview to see it.</p>
+    <div class="grid2">
+      <label class="f"><span>Room at the top <b id="ovTopOut"></b> <span class="hint">(TikTok's name bar)</span></span><input type="range" data-k="overlay_tall_top" min="0" max="30" step="1"></label>
+      <label class="f"><span>Room at the bottom <b id="ovBotOut"></b> <span class="hint">(TikTok's chat and buttons)</span></span><input type="range" data-k="overlay_tall_bottom" min="0" max="50" step="1"></label>
+    </div>
     <h3 class="sub">Where each alert plays, and how big it is on stream</h3>
     <p class="hint"><b>Compact</b>: a small card in your corner. <b>Centre</b>: a bigger card in the middle, the stream a little darker.
       <b>Full screen</b>: the TV's own animation over your game, the stream darkened behind it (a web page can't blur what's under it in OBS).
@@ -706,7 +721,7 @@
     <label class="switch"><span>Welcome first-timers<br><span class="hint">Big card, the first time ever someone chats: "Welcome! First time here!"</span></span><input type="checkbox" data-k="tiktok_welcome_new"></label>
     <label class="switch"><span>Welcome back regulars<br><span class="hint">Small card when they come in, once per live.</span></span><input type="checkbox" data-k="tiktok_welcome_back"></label>
     <label class="switch"><span>Welcome back people who've been away<br><span class="hint">Big card when they come in.</span></span><input type="checkbox" data-k="tiktok_welcome_away"></label>
-    <label class="switch"><span>Loyalty streaks<br><span class="hint">Small card at 3, 5, 10, 15, 25, 50 lives in a row and up. Chatting, liking, sharing or gifting counts as being there.</span></span><input type="checkbox" data-k="tiktok_streaks_on"></label>
+    <label class="switch"><span>Loyalty streaks<br><span class="hint">Small card with a fire, "Username is on a 5 Stream streak!", at 3, 5, 10, 15, 25, 50 and up. Chatting, liking, sharing or gifting counts as being there.</span></span><input type="checkbox" data-k="tiktok_streaks_on"></label>
     <label class="switch"><span>Forgive one missed live<br><span class="hint">Then again after 5 more in a row. Lives under 10 minutes never break a streak.</span></span><input type="checkbox" data-k="tiktok_streak_grace"></label>
     <label class="switch"><span>Share moments<br><span class="hint">Small card when someone shares your live, with the share goal if you have one.</span></span><input type="checkbox" data-k="tiktok_share_on"></label>
     <div class="grid2" style="grid-template-columns:repeat(auto-fill, minmax(220px, 1fr));margin-top:12px">
@@ -814,6 +829,7 @@
       <label class="f"><span>What it says <span class="hint">({name}, {message})</span></span><input type="text" data-k="tts_format" maxlength="120"></label>
       <label class="f"><span>Longest message <span class="hint">(characters; longer ones are cut)</span></span><input type="number" data-k="tts_max_chars" min="20" max="300" step="10"></label>
       <label class="f"><span>Same person again after <span class="hint">(seconds)</span></span><input type="number" data-k="tts_cooldown" min="0" max="600" step="5"></label>
+      <label class="f"><span>Skip messages that waited over <span class="hint">(seconds; lower keeps up better)</span></span><input type="number" data-k="tts_max_age" min="5" max="120" step="5"></label>
     </div>
     <label class="f"><span>Never read messages with these words <span class="hint">(comma or one per line; whole words)</span></span><textarea data-k="tts_blocked" spellcheck="false"></textarea></label>
     <label class="switch"><span>Show what's being read on screen<br><span class="hint">A small bubble with their name and message.</span></span><input type="checkbox" data-k="tts_show_text"></label>
@@ -1073,7 +1089,7 @@ async function load() {
     else el.value = s[k] ?? "";
   });
   dirty = false; DIRTY.clear(); setRes($("saveRes"), null, ""); saveBar();
-  renderStatus(); renderMedia(); renderUrls(); renderThemes(); renderSched(s.theme_schedule || []); renderEvents(); renderRoutes(); renderCredits(); renderSources(); renderReqs(); speedLabel(); renderBrb(); renderVibesmas(); renderLikeMoments(); renderGiftFx(); renderGoals(); renderViewers(); renderRoulette(); if (location.hash === "#wrapped") loadWrapped(); delete $("mxChat").dataset.live; renderMixItUp();
+  renderStatus(); renderMedia(); renderUrls(); renderThemes(); renderSched(s.theme_schedule || []); renderEvents(); renderRoutes(); renderCredits(); renderSources(); renderReqs(); speedLabel(); renderBrb(); renderVibesmas(); renderLikeMoments(); renderGiftFx(); renderGoals(); renderViewers(); tallZones(); renderRoulette(); if (location.hash === "#wrapped") loadWrapped(); delete $("mxChat").dataset.live; renderMixItUp();
   loadVoices(s.tts_voice);
   if (s.mixitup_url) loadMixItUp(false);
 }
@@ -1331,7 +1347,9 @@ function renderStatus() {
   tchip.className = "chip " + (ts.error ? "bad" : ts.enabled ? "ok" : "");
   tchip.lastChild.textContent = !ts.enabled ? "Off" : ts.speaking ? "Reading" : "On";
   if (ts.enabled || ts.error) setRes($("ttsRes"), ts.error ? false : null, ts.error ? "Last problem: " + ts.error
-    : `Read ${ts.counts.read}, skipped ${ts.counts.skipped}` + (ts.waiting ? `, ${ts.waiting} waiting` : ""));
+    : `Read ${ts.counts.read}, skipped ${ts.counts.skipped}` + (ts.waiting ? `, ${ts.waiting} waiting` : "")
+      + (ts.timing ? `. Last one: read ${ts.timing.wait} s after it arrived (making the voice took ${ts.timing.make} s)` : "")
+      + (st.tiktok && st.tiktok.late != null ? `. TikTok hands chat over about ${st.tiktok.late} s after it's typed` : ""));
   const tt = st.tiktok || { state: "off" }, chip = $("ttChip");
   const TT = { off: "Off", connecting: "Connecting", live: "Connected to your live", waiting: "Waiting for you to go live", error: "Problem" };
   chip.className = "chip " + (tt.state === "live" ? "ok" : tt.state === "error" ? "bad" : "");
@@ -1709,7 +1727,7 @@ addEventListener("beforeunload", e => { if (dirty) { e.preventDefault(); e.retur
 
 // scale the 1920x1080 preview to the box
 const pv = $("pv"), frame = $("pvframe");
-new ResizeObserver(() => { frame.style.transform = `scale(${pv.clientWidth / 1920})`; }).observe(pv);
+new ResizeObserver(() => { frame.style.transform = `scale(${pv.clientWidth / (pv.classList.contains("tall") ? 1080 : 1920)})`; }).observe(pv);
 
 // preview switch: the TV, or the stream overlay over a stand-in game scene
 const PV_HINT = {
@@ -1725,7 +1743,9 @@ function showPreview(which) {
   pvNow = which;
   $("pvSeg").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.pv === which));
   pv.classList.toggle("ov", which === "overlay" || which === "tiktok");
+  pv.classList.toggle("tall", which === "overlay" && $("pvTall").checked);
   frame.title = which + " preview";
+  $("pvTallRow").hidden = which !== "overlay";
   const sample = (which === "tiktok" || which === "credits") && $("pvSample").checked ? "&sample=1" : "";
   const brbView = which === "brb" && $("pvBrb").value ? "&sample=" + $("pvBrb").value : "";
   frame.src = PV_SRC[which] + "preview=1" + sample + brbView;
@@ -1736,6 +1756,16 @@ function showPreview(which) {
   $("tests").hidden = $("tRes").hidden = !(which === "tv" || which === "overlay") || !["alerts", "overlay"].includes(page);
 }
 $("pvSeg").querySelectorAll("button").forEach(b => b.onclick = () => showPreview(b.dataset.pv));
+$("pvTall").addEventListener("change", () => showPreview(pvNow));
+function tallZones() {                            // the striped parts of the vertical preview follow the sliders
+  for (const [key, strip, out] of [["overlay_tall_top", "pvTop", "ovTopOut"], ["overlay_tall_bottom", "pvBottom", "ovBotOut"]]) {
+    const v = document.querySelector(`[data-k="${key}"]`).value;
+    $(strip).style.height = v + "%";
+    $(strip).style.visibility = v > 2 ? "" : "hidden";
+    $(out).textContent = Math.round(v) + "%";
+  }
+}
+document.querySelectorAll('[data-k^="overlay_tall_"]').forEach(el => el.addEventListener("input", tallZones));
 $("pvSample").addEventListener("change", () => showPreview(pvNow));
 $("pvBrb").addEventListener("change", () => showPreview("brb"));
 for (const [sel, file] of [["vxVideo", "vxFile"], ["vxOvVideo", "vxOvFile"], ["lmVideo", "lmFile"]]) {
@@ -2130,7 +2160,7 @@ async function loadViewers() {
   const q = $("wtFind").value.trim(), r = await api("/api/tiktok/viewers?q=" + encodeURIComponent(q));
   const post = body => api("/api/tiktok/viewers", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   $("wtList").innerHTML = (r.people || []).map(p => `<div class="gfxrow viewer"><div class="gfxhead">${p.avatar ? `<img src="${esc(p.avatar)}" alt="" class="gfxpic" style="border-radius:50%">` : '<span class="gfxpic" style="border-radius:50%"></span>'}
-      <div style="min-width:0"><b>${esc(p.name)}</b> <span class="hint">@${esc(p.key)}</span><br><span class="hint">${esc(p.time)}, ${p.visits} live${p.visits === 1 ? "" : "s"}, ${p.streak} in a row</span></div></div>
+      <div style="min-width:0"><b>${esc(p.name)}</b> <span class="hint">@${esc(p.key)}</span><br><span class="hint">${esc(p.time)}, ${p.visits} live${p.visits === 1 ? "" : "s"}, ${p.streak} stream streak</span></div></div>
       <input type="number" min="0" step="0.5" value="${(p.watched / 3600).toFixed(1)}" aria-label="Hours watched" style="width:100px"><span class="hint">hours</span>
       <button data-set="${esc(p.key)}">Set</button><button class="danger" data-forget="${esc(p.key)}" aria-label="Forget ${esc(p.name)}">✕</button></div>`).join("")
     || `<p class="hint">${q ? "Nobody by that name." : "Nobody yet."}</p>`;

@@ -57,11 +57,13 @@ async def test_filters(client, srv, overlay):
     assert len(second["text"]) <= 20 and second["text"] == "I have a lot to say"   # cut at a word
 
 
-async def test_busy_chat_keeps_only_the_newest(srv):
+async def test_busy_chat_keeps_the_next_two_and_the_newest(srv):
     tts_on(srv)
     for i in range(9):
         srv.speaker.say(f"message {i}", f"P{i}")
-    assert [m["text"] for m in srv.speaker.waiting] == [f"message {i}" for i in range(4, 9)]
+    assert [m["text"] for m in srv.speaker.waiting] == [f"message {i}" for i in (0, 1, 6, 7, 8)]
+    await asyncio.sleep(0.05)
+    assert len(SPOKEN) == 2                                            # only the ones that will be read are asked for
 
 
 async def test_tiktok_chat_is_read(client, srv, overlay):
@@ -117,3 +119,66 @@ async def test_status_and_old_settings(client, srv, tmp_path):
     path.write_text('{"card_seconds": 9}', "utf-8")
     old = srv.Settings(path)
     assert old["tts_enabled"] is False and old["tts_format"] == "{name} says {message}"
+
+
+# ── 3.2: no waiting for the voice between messages ──
+def voice(srv, waits):
+    """A voice that takes this long for each request, in order (an error is raised instead)."""
+    asked = []
+
+    async def synth(text, *_):
+        n = len(asked)
+        asked.append(text)
+        wait = waits[min(n, len(waits) - 1)]
+        if isinstance(wait, Exception):
+            raise wait
+        await asyncio.sleep(wait)
+        return bytes(3000)                                              # half a second of speech
+    srv.speaker.synth = synth
+    return asked
+
+
+async def test_the_next_one_is_ready_when_the_first_ends(client, srv, overlay):
+    tts_on(srv)
+    voice(srv, [0.4])
+    for n in range(3):
+        srv.speaker.say(f"message {n}", f"P{n}")
+    for n in range(3):
+        assert (await overlay.next("tts", timeout=3))["text"] == f"message {n}"
+        began = asyncio.get_running_loop().time()
+        if n:
+            assert began - last < 0.9                                   # 0.5 s of speech and a short pause, not 0.4 s more
+        last = began
+    assert srv.speaker.status()["timing"]["make"] == 0.4
+
+
+async def test_a_stuck_or_failed_request_is_asked_again(client, srv, overlay, monkeypatch):
+    monkeypatch.setattr("tts.SLOW", 0.2)
+    monkeypatch.setattr("tts.GIVE_UP", 0.6)
+    tts_on(srv)
+    asked = voice(srv, [30, 0.05])
+    srv.speaker.say("stuck", "A")
+    assert (await overlay.next("tts", timeout=1))["text"] == "stuck" and asked == ["A says stuck"] * 2
+    asked = voice(srv, [RuntimeError("no"), 0.05])
+    srv.speaker.say("failed", "B")
+    assert (await overlay.next("tts", timeout=2))["text"] == "failed" and len(asked) == 2
+    asked = voice(srv, [30])                                            # never answers: skipped, and it says why
+    srv.speaker.say("gone", "C")
+    assert await overlay.next("tts", timeout=1.2) is None
+    assert len(asked) == 2 and "too long" in srv.speaker.last_error
+
+
+async def test_old_messages_are_skipped(client, srv, overlay):
+    tts_on(srv, tts_max_age=5)
+    srv.speaker.say("old", "A")
+    srv.speaker.waiting[0]["at"] -= 6
+    srv.speaker.say("new", "B")
+    assert (await overlay.next("tts", timeout=2))["text"] == "new"
+
+
+async def test_how_late_tiktok_is(srv):
+    import time
+    for late in (3, 4, 50):
+        srv.tiktok.time_chat((time.time() - late) * 1000)
+    srv.tiktok.time_chat(0)                                             # no time on it
+    assert srv.tiktok.status()["late"] == 4.0
