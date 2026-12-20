@@ -150,6 +150,74 @@ gift's effect plays. Up to 4 show at once, stacked on the side you pick, and
 one that goes quiet for 6 seconds fades by itself. **Test a combo** plays a
 Rose ×25. Switch it off under **Combo counter** if you'd rather not have it.
 
+## Goals
+
+Settings > **TikTok LIVE** > **Goals**: a ladder of goals for the whole live's
+likes, and another for its shares. Each one has a number, what viewers see
+("Roulette time!") and what it sets off:
+
+- **Confetti**, **Lights go wild** or **Play a video** (green screen taken out)
+- **Start a roulette**, with a prize if you type one (the roulette must be on)
+- **Run a MixItUp command**. It gets `$tiktokgoal` (the number),
+  `$tiktokgoalkind` (likes or shares) and `$tiktokgoaltext`.
+- **Just show it**
+
+When a goal is reached it shows in the middle of your stream overlay, and the
+bar on the **Like counter** widget moves on to the next one. Each goal plays
+once per live. If the count passes several at once (after a dropped
+connection), only the biggest plays.
+
+The same person's shares count once every five minutes.
+
+Keep the rewards fun rather than prizes for likes or shares: check TikTok's
+current LIVE rules on giveaways first.
+
+## Welcomes, streaks and shares
+
+Settings > **TikTok LIVE** > **Welcomes, streaks and shares**. Each is its own
+switch, and they all play on the stream overlay:
+
+| Card | When | Size |
+| --- | --- | --- |
+| **Welcome! First time here!** | The first time ever someone chats | Big |
+| **Welcome back!** | Someone comes in after 30 days away (you pick) | Big |
+| **Welcome back, Ann!** | A regular comes in: at least 3 lives before (you pick) | Small |
+| **5 lives in a row!** | At 3, 5, 10, 15, 25, 50, 75, 100 and then every 50 | Small |
+| **Ann shared the LIVE!** | A share, with the share goal if you have one | Small |
+
+- Several at once **queue up**. Gifts and goals go ahead of waiting welcomes.
+- **It learns first.** For the first 3 lives nobody is called new, so your
+  regulars aren't greeted as strangers. If you record
+  [Wrapped](wrapped.md), it starts with the people Wrapped already knows.
+- **Streaks count your lives, not days.** Chatting, liking, sharing or gifting
+  counts as being there; only opening the live doesn't. One missed live is
+  forgiven, then again after five more in a row (you can turn that off). Lives
+  under 10 minutes never break a streak, and coming back within 45 minutes is
+  the same live.
+
+## Watch time
+
+Someone types `!watchtime` in your TikTok chat, and a small card shows their
+picture and how long they've watched: "3 hours 20 minutes". Switch it on in
+Settings > **TikTok LIVE** > **Watch time**. Set **Hours needed to play with
+you** and the card also shows how long until they can play, or "Ready to play!".
+
+**It's an estimate, and a careful one.** TikTok says who comes in but never who
+leaves, so Vibe TV counts the time between the signs it gets from someone
+(joining, chatting, liking, sharing, gifting), up to half an hour at a time.
+Someone who watches without tapping or chatting gets less than they really
+watched, and what they watch after their last sign isn't counted. TikTok may
+also leave out some people joining when a live is very busy.
+
+It counts from the day you switch it on. For someone who watched long before
+that, find them under **Your viewers**, type their hours and press **Set**.
+
+**What's kept:** for people who chatted, liked, shared, gifted or followed:
+their name, picture, lives and watch time, in `tiktok_viewers.db` in your
+config folder. It never leaves your server. The ✕ in the list forgets someone,
+and anyone who typed `!wrapped off` is left out (while Wrapped is on). It isn't
+part of the settings backup: copy the file to keep it.
+
 ## Test it
 
 The **Follow**, **Subscription**, **Small gift** and **Big gift** buttons

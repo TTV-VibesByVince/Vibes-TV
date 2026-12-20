@@ -4,6 +4,27 @@ What changed in each version of Vibe TV. The version is shown at the top of
 the settings page. MixItUp URLs that worked in an earlier version keep
 working in later ones.
 
+## 3.1 (2026-12-19)
+
+All of this is for TikTok LIVE, off until you switch it on, under Settings >
+TikTok LIVE. See [docs/tiktok.md](docs/tiktok.md).
+
+- **Goals that unlock things.** A ladder of like goals and share goals. Each
+  one can throw confetti, run the lights, play a video, start a roulette or run
+  a MixItUp command. Then the bar moves on to the next.
+- **Share moments.** Someone shares your live, and a card shows their picture
+  and how close the share goal is.
+- **Welcomes.** A big "Welcome! First time here!" the first time ever someone
+  chats, a small "Welcome back!" for regulars, and a big one for someone who's
+  been away for 30 days. Several at once queue up.
+- **Loyalty streaks.** A card at 3, 5, 10 and more lives in a row. One missed
+  live is forgiven.
+- **!watchtime.** A card with the viewer's picture and how long they've watched
+  your lives, and, if you set one, how long until they can play with you. It's
+  an estimate: TikTok never says who leaves.
+- **Your viewers** in Settings: who watched the most, with a search, and a way
+  to set the hours for people who watched before this was counting.
+
 ## 3.0.1 (2026-12-15)
 
 - **A like moment's name can come in with the pop.** Set **Show their name

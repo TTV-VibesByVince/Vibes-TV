@@ -267,6 +267,10 @@ def room(srv, monkeypatch):
         caught["urls"].append(url)
         return "200"
     monkeypatch.setattr(srv.tv, "call_url", call_url)
+
+    async def avatar_color(url):
+        return None                             # the pictures here are made up: never go online for one
+    monkeypatch.setattr(srv.tv, "avatar_color", avatar_color)
     srv.caught = caught
     return srv
 

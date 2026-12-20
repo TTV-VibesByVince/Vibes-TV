@@ -21,6 +21,7 @@ class TikTokStats:
     def __init__(self, path):
         self.path = Path(path)
         self.on_change = None           # the server pushes new numbers to the widgets
+        self.on_count = None            # on_count(kind, before, after, burst): the live's likes or shares went up (goals)
         self.live = False
         self.saved_at = 0.0
         self.data = self.empty()
@@ -34,7 +35,7 @@ class TikTokStats:
 
     @staticmethod
     def empty(room=None):
-        return {"room": room, "started": int(time.time()), "likes": 0, "viewers": 0,
+        return {"room": room, "started": int(time.time()), "likes": 0, "shares": 0, "viewers": 0,
                 "likers": {}, "gifters": {}}
 
     # ── changes ──
@@ -90,9 +91,24 @@ class TikTokStats:
         before = self.data["likers"].get(key, {}).get("likes", 0)
         self._bump("likers", who, "likes", count)
         after = self.data["likers"].get(key, {}).get("likes", before)
-        self.data["likes"] = max(self.data["likes"] + count, int(total or 0))
+        was = self.data["likes"]
+        self.data["likes"] = max(was + count, int(total or 0))
         self.changed()
+        self.counted("likes", was, count)
         return before, after
+
+    def share(self):
+        was = self.data["shares"]
+        self.data["shares"] = was + 1
+        self.changed()
+        self.counted("shares", was, 1)
+
+    def counted(self, kind, was, burst):
+        if self.on_count and self.data[kind] > was:
+            try:
+                self.on_count(kind, was, self.data[kind], burst)
+            except Exception as e:              # a goal must never stop the counting
+                log.warning("tiktok: %s goal: %s", kind, e)
 
     def gift(self, who, coins):
         self._bump("gifters", who, "coins", max(0, int(coins or 0)))
@@ -110,5 +126,5 @@ class TikTokStats:
         return [{"name": p["name"], "avatar": p.get("avatar", ""), field: p.get(field, 0)} for p in people]
 
     def snapshot(self, n=10):
-        return {"likes": self.data["likes"], "viewers": self.data["viewers"], "live": self.live,
+        return {"likes": self.data["likes"], "shares": self.data["shares"], "viewers": self.data["viewers"], "live": self.live,
                 "likers": self.top("likers", "likes", n), "gifters": self.top("gifters", "coins", n)}

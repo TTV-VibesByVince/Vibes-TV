@@ -15,7 +15,14 @@
      videos come one at a time from the server.
    Moments.streak(host, ev)
      a combo's live counter: ev = { key, done, place: left|right, person: {name, avatar},
-     gift: {name, image}, count, coins }. One pill per key, stacked on that side. */
+     gift: {name, image}, count, coins }. One pill per key, stacked on that side.
+   Moments.viewer(host, ev)
+     a small card in a corner: ev = { card: back|share|streak|watch, place, seconds,
+     person, title, line, goal?: {n, at, text}, need?: {part, done, text}, visits, streak }.
+   Moments.welcome(host, ev, { lite })
+     a big one in the middle: ev = { card: new|away, seconds, title, line, person }.
+   Moments.goal(host, ev, { lite })
+     a like or share goal reached: ev = { kind, at, text, seconds, next: {at, text} }. */
 (function () {
   "use strict";
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -171,6 +178,41 @@ void main() { v = vec2((p.x + 1.0) / 2.0, (1.0 - p.y) / 2.0); gl_Position = vec4
 .mo-streak .mo-x.bump { animation: mo-bump .28s cubic-bezier(.2, 1.6, .4, 1); }
 .mo-streak.done { border-color: #ffc34d; box-shadow: 0 0 3vh rgba(255, 195, 77, .55), 0 .8vh 2.4vh rgba(0, 0, 0, .45); }
 .mo-streak.done .mo-x { animation: mo-bump .5s cubic-bezier(.2, 1.6, .4, 1); text-shadow: 0 0 2vh rgba(255, 195, 77, .9), .25vh .25vh 0 #fe2c55, -.25vh -.25vh 0 #25f4ee; }
+.mo-vcard { position: absolute; z-index: 37; display: flex; align-items: center; gap: 1.6vh; padding: 1.3vh 2.4vh 1.3vh 1.3vh; border-radius: 2.4vh; pointer-events: none;
+  min-width: 36vh; max-width: 62vh; background: rgba(14, 8, 22, .88); border: .22vh solid rgba(255, 255, 255, .16); box-shadow: 0 1vh 3vh rgba(0, 0, 0, .45);
+  font-family: "Outfit", system-ui, sans-serif; color: #fff; opacity: 0; transform: translateY(var(--from)); transition: opacity .35s, transform .5s cubic-bezier(.2, 1, .3, 1); }
+.mo-vcard.on { opacity: 1; transform: none; }
+.mo-vcard.out { opacity: 0; transition: opacity .5s, transform .5s; }
+.mo-vcard[data-place^="top"] { top: 3vh; --from: -3vh; } .mo-vcard[data-place^="bottom"] { bottom: 3vh; --from: 3vh; }
+.mo-vcard[data-place$="left"] { left: 3vh; } .mo-vcard[data-place$="right"] { right: 3vh; } .mo-vcard[data-place$="center"] { left: 0; right: 0; margin: 0 auto; width: fit-content; }
+.mo-vcard .mo-pic { width: 7.6vh; height: 7.6vh; font-size: 3.4vh; border-width: .3vh; background: #9146ff; }
+.mo-vcard .mo-vtext { min-width: 0; flex: 1; }
+.mo-vcard .mo-vtitle { font-weight: 800; font-size: 2.7vh; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mo-vcard .mo-vline { font-weight: 600; font-size: 2.1vh; line-height: 1.3; color: #cfc6e2; }
+.mo-vcard .mo-vsmall { font-weight: 500; font-size: 1.75vh; line-height: 1.35; color: #a99fc0; }
+.mo-vcard .mo-vbar { height: 1vh; border-radius: 99px; background: rgba(255, 255, 255, .14); overflow: hidden; margin: .7vh 0 .5vh; }
+.mo-vcard .mo-vbar i { display: block; height: 100%; width: 0; border-radius: 99px; background: #9146ff; transition: width .9s cubic-bezier(.2, 1, .3, 1) .35s; }
+.mo-vcard[data-card="share"] .mo-pic { background: #0d8f88; } .mo-vcard[data-card="share"] .mo-vbar i { background: #25f4ee; }
+.mo-vcard[data-card="streak"] { border-color: #ff8a3d; } .mo-vcard[data-card="streak"] .mo-pic { background: #c9541a; } .mo-vcard[data-card="streak"] .mo-vline { color: #ffb88a; font-size: 2.4vh; font-weight: 800; }
+.mo-vcard[data-card="watch"] .mo-vline { color: #fff; font-size: 2.9vh; font-weight: 800; }
+.mo-vcard .done { color: #3ddc84; } .mo-vcard .mo-vbar.done i { background: #3ddc84; }
+.mo-flame { width: 7vh; height: 7vh; flex: none; position: relative; display: grid; place-items: center; }
+.mo-flame svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.mo-flame b { position: relative; font-weight: 900; font-size: 2.7vh; padding-top: 2vh; color: #3a1200; font-variant-numeric: tabular-nums; }
+.mo-hi { position: absolute; inset: 0; z-index: 36; display: grid; place-items: center; pointer-events: none; opacity: 0; transition: opacity .4s;
+  font-family: "Outfit", system-ui, sans-serif; color: #fff; text-align: center; }
+.mo-hi.on { opacity: 1; } .mo-hi.out { opacity: 0; transition: opacity .6s; }
+.mo-hibox { display: flex; flex-direction: column; align-items: center; padding: 3.4vh 7vh 3.8vh; border-radius: 4vh; background: rgba(14, 8, 22, .88); border: .3vh solid var(--c);
+  box-shadow: 0 2vh 6vh rgba(0, 0, 0, .5); transform: scale(.86); transition: transform .6s cubic-bezier(.2, 1.4, .4, 1); max-width: 80vw; }
+.mo-hi.on .mo-hibox { transform: none; }
+.mo-hi .mo-pic { width: 20vh; height: 20vh; font-size: 9vh; border: .7vh solid var(--c); background: #2a1c44; }
+.mo-hipic { position: relative; margin-bottom: 1.8vh; }
+.mo-wave { position: absolute; right: -3.2vh; bottom: -1vh; font-size: 7.4vh; line-height: 1; transform-origin: 70% 80%; animation: mo-wave 1.1s ease-in-out .5s 3; }
+.mo-hititle { font-weight: 900; font-size: 7vh; line-height: 1.02; color: var(--c); }
+.mo-hiname { font-weight: 800; font-size: 5vh; line-height: 1.15; max-width: 70vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mo-hiline { font-weight: 600; font-size: 3.2vh; color: #d9d0ea; margin-top: .6vh; }
+.mo-hinext { font-weight: 600; font-size: 2.5vh; color: #b5abc9; margin-top: 1.6vh; }
+@keyframes mo-wave { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(20deg); } 75% { transform: rotate(-12deg); } }
 @keyframes mo-bump { 0% { transform: scale(1); } 40% { transform: scale(1.35); } 100% { transform: scale(1); } }`;
     document.head.appendChild(st);
   }
@@ -359,5 +401,73 @@ void main() { v = vec2((p.x + 1.0) / 2.0, (1.0 - p.y) / 2.0); gl_Position = vec4
     return { el: box, stop: player.stop };
   }
 
-  window.Moments = { video, like, gift, streak };
+  /* ── viewers (3.1): small corner cards, big welcomes, and goals reached ── */
+  const initialOf = p => esc((p.name || "?").slice(0, 1).toUpperCase());
+  const picOf = p => p.avatar ? `<img class="mo-pic" src="${esc(p.avatar)}" alt="">` : `<span class="mo-pic">${initialOf(p)}</span>`;
+  function fixPic(el, p) {
+    const img = el.querySelector("img.mo-pic");
+    if (img) img.onerror = () => { img.outerHTML = `<span class="mo-pic">${initialOf(p)}</span>`; };
+  }
+  const FLAME = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#ff7a2f" d="M12.6 1.5c.8 3.6-1 5.3-2.8 7.3C8 10.700 5.500 12.600 5.500 16a6.500 6.500 0 0 0 13 0c0-2.900-1.400-4.800-2.500-6.400-.3 1.500-1 2.500-2 3 .5-4-.2-8.300-1.400-11.100z"/><path fill="#ffd166" d="M12.200 12c.3 1.800-3 2.800-3 5.500a3 3 0 0 0 6 0c0-2.300-1.600-3.500-3-5.500z"/></svg>';
+
+  function show(host, el, seconds) {
+    host.appendChild(el);
+    requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("on")));
+    setTimeout(() => { el.classList.add("on"); el.classList.add("out"); }, Math.max(1, seconds - 0.5) * 1000);
+    setTimeout(() => el.remove(), (seconds + 0.2) * 1000);
+    return el;
+  }
+
+  function viewer(host, ev) {
+    css();
+    const p = ev.person || {}, el = document.createElement("div");
+    el.className = "mo-vcard";
+    el.dataset.card = ev.card; el.dataset.place = ev.place || "bottom-right";
+    let more = "";
+    if (ev.card === "share" && ev.goal) {
+      more = `<div class="mo-vbar"><i data-w="${Math.min(100, ev.goal.n / ev.goal.at * 100)}"></i></div>`
+        + `<div class="mo-vsmall">${ev.goal.n.toLocaleString()} of ${ev.goal.at.toLocaleString()} shares${ev.goal.text ? ": " + esc(ev.goal.text) : ""}</div>`;
+    }
+    if (ev.card === "watch") {
+      const bits = [];
+      if (ev.visits) bits.push(`${ev.visits.toLocaleString()} ${ev.visits === 1 ? "live" : "lives"}`);
+      if (ev.streak > 1) bits.push(`${ev.streak} in a row`);
+      if (ev.need) more = `<div class="mo-vbar${ev.need.done ? " done" : ""}"><i data-w="${ev.need.part * 100}"></i></div><div class="mo-vsmall${ev.need.done ? " done" : ""}">${esc(ev.need.text)}</div>`;
+      if (bits.length) more += `<div class="mo-vsmall">${bits.join(", ")}</div>`;
+    }
+    el.innerHTML = picOf(p) + `<div class="mo-vtext"><div class="mo-vtitle">${esc(ev.title)}</div>`
+      + (ev.card === "watch" ? `<div class="mo-vsmall">has watched for</div>` : "") + `<div class="mo-vline">${esc(ev.line)}</div>${more}</div>`
+      + (ev.card === "streak" ? `<span class="mo-flame">${FLAME}<b>${ev.count || ""}</b></span>` : "");
+    fixPic(el, p);
+    const bar = el.querySelector(".mo-vbar i");
+    if (bar) requestAnimationFrame(() => requestAnimationFrame(() => { bar.style.width = bar.dataset.w + "%"; }));
+    return show(host, el, ev.seconds || 4);
+  }
+
+  function welcome(host, ev, opts) {
+    css();
+    opts = opts || {};
+    const p = ev.person || {}, el = document.createElement("div");
+    el.className = "mo-hi";
+    el.style.setProperty("--c", ev.card === "away" ? "#b483ff" : "#25f4ee");
+    el.innerHTML = `<div class="mo-hibox"><div class="mo-hipic">${picOf(p)}<span class="mo-wave" aria-hidden="true">👋</span></div>
+      <div class="mo-hititle">${esc(ev.title)}</div><div class="mo-hiname">${esc(p.name)}</div><div class="mo-hiline">${esc(ev.line)}</div></div>`;
+    fixPic(el, p);
+    if (ev.card === "new") burst(host, { fx: "confetti" }, opts);
+    return show(host, el, ev.seconds || 6);
+  }
+
+  function goal(host, ev, opts) {
+    css();
+    const el = document.createElement("div"), what = ev.kind === "shares" ? "shares" : "likes";
+    el.className = "mo-hi";
+    el.style.setProperty("--c", "#ffc34d");
+    el.innerHTML = `<div class="mo-hibox"><div class="mo-hititle">${Number(ev.at).toLocaleString()} ${what}!</div>`
+      + `<div class="mo-hiname">${esc(ev.text || "Goal reached")}</div>`
+      + (ev.next ? `<div class="mo-hinext">Next: ${Number(ev.next.at).toLocaleString()} ${what}${ev.next.text ? ", " + esc(ev.next.text) : ""}</div>` : "") + `</div>`;
+    if (ev.confetti) burst(host, { fx: "confetti" }, opts || {});
+    return show(host, el, ev.seconds || 6);
+  }
+
+  window.Moments = { video, like, gift, streak, viewer, welcome, goal };
 })();
