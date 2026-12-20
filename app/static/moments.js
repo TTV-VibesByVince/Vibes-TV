@@ -206,7 +206,6 @@ void main() { v = vec2((p.x + 1.0) / 2.0, (1.0 - p.y) / 2.0); gl_Position = vec4
 .mo-flame i:nth-of-type(4) { --x: 3vh; animation-delay: .8s; background: #ff8a3d; } .mo-flame i:nth-of-type(5) { --x: .8vh; animation-delay: 1.05s; }
 .mo-flame b { position: relative; font-weight: 900; font-size: 2.7vh; padding-top: 2.6vh; color: #3a1200; font-variant-numeric: tabular-nums; }
 .mo-flame b.long { font-size: 2vh; padding-top: 3vh; }
-.mo-flame.small { display: inline-grid; width: 2.8vh; height: 2.8vh; vertical-align: -.4vh; margin-right: .7vh; } .mo-flame.small i { display: none; }
 @keyframes mo-lick1 { from { transform: scale(1, .94) skewX(-4deg); } to { transform: scale(1.06, 1.1) skewX(5deg); } }
 @keyframes mo-lick2 { from { transform: scale(.74, .74) skewX(5deg); } to { transform: scale(.8, .9) skewX(-5deg); } }
 @keyframes mo-lick3 { from { transform: scale(.52, .5) skewX(-4deg); } to { transform: scale(.58, .62) skewX(6deg); } }
@@ -438,6 +437,7 @@ void main() { v = vec2((p.x + 1.0) / 2.0, (1.0 - p.y) / 2.0); gl_Position = vec4
     const p = ev.person || {}, el = document.createElement("div");
     el.className = "mo-vcard";
     el.dataset.card = ev.card; el.dataset.place = ev.place || "bottom-right";
+    const fire = ev.card === "watch" ? ev.streak : ev.count;        // their streak, shown in the fire
     let more = "";
     if (ev.card === "share" && ev.goal) {
       more = `<div class="mo-vbar"><i data-w="${Math.min(100, ev.goal.n / ev.goal.at * 100)}"></i></div>`
@@ -451,8 +451,8 @@ void main() { v = vec2((p.x + 1.0) / 2.0, (1.0 - p.y) / 2.0); gl_Position = vec4
       if (bits.length) more += `<div class="mo-vsmall">${bits.join(", ")}</div>`;
     }
     el.innerHTML = picOf(p) + `<div class="mo-vtext"><div class="mo-vtitle">${esc(ev.title)}</div>`
-      + (ev.card === "watch" ? `<div class="mo-vsmall">has watched for</div>` : "") + `<div class="mo-vline">${ev.card === "back" && ev.count ? `<span class="mo-flame small">${FLAME}</span>` : ""}${esc(ev.line)}</div>${more}</div>`
-      + (ev.card === "streak" ? `<span class="mo-flame">${FLAME}<b${ev.count > 99 ? ' class="long"' : ""}>${ev.count || ""}</b></span>` : "");
+      + (ev.card === "watch" ? `<div class="mo-vsmall">has watched for</div>` : "") + `<div class="mo-vline">${esc(ev.line)}</div>${more}</div>`
+      + (fire > 1 ? `<span class="mo-flame">${FLAME}<b${fire > 99 ? ' class="long"' : ""}>${fire}</b></span>` : "");
     fixPic(el, p);
     const bar = el.querySelector(".mo-vbar i");
     if (bar) requestAnimationFrame(() => requestAnimationFrame(() => { bar.style.width = bar.dataset.w + "%"; }));
