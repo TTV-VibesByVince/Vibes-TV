@@ -57,6 +57,29 @@ The TikTok gift card has its own text, colour and routing on the settings
 page (**Text & colours** and **Stream overlay > Where each alert plays**).
 Follows and subscriptions use the follow and sub settings.
 
+## The TikTok overlay
+
+Everything that's only for your TikTok LIVE plays on its own page, so it never
+shows on your main [stream overlay](overlay.md): like moments, gift effects,
+combo counters, goals, welcomes, streaks, shares and `!watchtime`.
+
+1. Add a **Browser** source to your TikTok scene.
+2. **URL**: `http://<server-ip>:8777/tiktok/overlay` (Settings > **TikTok LIVE**
+   > **TikTok overlay** has it with a copy button).
+3. **Width** `1080`, **Height** `1920`, covering the whole canvas.
+
+It's made for a vertical canvas: one column, so nothing covers anything else,
+and clear of TikTok's name bar, chat and buttons. Change how much room that is,
+and the size of the cards, next to the address. A source with another shape
+works too: the cards scale to fit it and use all of it. The chip there shows
+whether the page is open, and at what size.
+
+Follow, subscription and gift alerts, the voice and the roulette stay on the
+stream overlay.
+
+**Coming from a version before 3.3?** All of this played on `/overlay`. Add the
+new address to your scene, or it won't show on stream.
+
 ## Widgets for OBS
 
 Four see-through widgets, each its own Browser Source, with profile
@@ -83,7 +106,7 @@ current.
 ## Like moments
 
 When one viewer reaches so many likes in a live (100 by default), a video plays
-over your stream overlay with their TikTok picture, their name and "100 likes!".
+on your [TikTok overlay](#the-tiktok-overlay) with their TikTok picture, their name and "100 likes!".
 Each viewer gets it once per live. Switch it on in Settings > **TikTok** >
 **Like moments**.
 
@@ -110,7 +133,7 @@ Each viewer gets it once per live. Switch it on in Settings > **TikTok** >
 
 ## Gift effects
 
-Every TikTok gift can set off an effect on the stream overlay, on top of its
+Every TikTok gift can set off an effect on the TikTok overlay, on top of its
 alert. Switch it on in **Settings → TikTok LIVE → Gift effects**.
 
 **By coins.** Gifts fall into four sizes, by the total coins of the combo (a
@@ -162,7 +185,7 @@ likes, and another for its shares. Each one has a number, what viewers see
   `$tiktokgoalkind` (likes or shares) and `$tiktokgoaltext`.
 - **Just show it**
 
-When a goal is reached it shows in the middle of your stream overlay, and the
+When a goal is reached it shows in the middle of your TikTok overlay, and the
 bar on the **Like counter** widget moves on to the next one. Each goal plays
 once per live. If the count passes several at once (after a dropped
 connection), only the biggest plays.
@@ -175,7 +198,7 @@ current LIVE rules on giveaways first.
 ## Welcomes, streaks and shares
 
 Settings > **TikTok LIVE** > **Welcomes, streaks and shares**. Each is its own
-switch, and they all play on the stream overlay:
+switch, and they all play on the [TikTok overlay](#the-tiktok-overlay):
 
 | Card | When | Size |
 | --- | --- | --- |
@@ -185,8 +208,7 @@ switch, and they all play on the stream overlay:
 | **Ann is on a 5 Stream streak!** (with a little fire) | At 3, 5, 10, 15, 25, 50, 75, 100 and then every 50 | Small |
 | **Ann shared the LIVE!** | A share, with the share goal if you have one | Small |
 
-- **On a vertical canvas** they get [their own layout](overlay.md#a-vertical-canvas-tiktok),
-  clear of TikTok's chat and buttons.
+- **Small cards** show just above TikTok's chat, or near the top (you pick).
 - Several at once **queue up**. Gifts and goals go ahead of waiting welcomes.
 - **It learns first.** For the first 3 lives nobody is called new, so your
   regulars aren't greeted as strangers. If you record

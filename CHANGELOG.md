@@ -4,6 +4,21 @@ What changed in each version of Vibe TV. The version is shown at the top of
 the settings page. MixItUp URLs that worked in an earlier version keep
 working in later ones.
 
+## 3.3 (2026-12-19)
+
+- **TikTok has its own overlay address: `/tiktok/overlay`.** Welcomes, streaks,
+  shares, watch time, goals, like moments, gift effects and combo counters play
+  there and no longer on `/overlay`, so they stay off your main stream. **Add it
+  as a Browser source in your TikTok scene**, or they won't show. Alerts, the
+  voice and the roulette stay on `/overlay`. See
+  [docs/tiktok.md](docs/tiktok.md#the-tiktok-overlay).
+- **It always fits.** The page is laid out for a vertical canvas whatever size
+  the source is, and has its own card size and room at the top and bottom.
+- **Settings show whether it's open, and at what size**, and the live preview
+  has a TikTok overlay view.
+- **Small TikTok cards** now go near the top or above TikTok's chat, instead of
+  in a corner.
+
 ## 3.2.1 (2026-12-19)
 
 - **Open pages update themselves.** An overlay or widget left open in your

@@ -173,7 +173,7 @@ const CARD_TYPES = ["shoutout", "raid", "follow", "gift", "sub", "resub", "bits"
    dot (optional) turns red while disconnected. */
 let pageVersion = null;                  // the version this page was loaded from
 function openSocket(screen, onEvent, dot) {
-  const qs = "?screen=" + screen + (PREVIEW ? "&preview=1" : "") + "&fresh=1";
+  const qs = "?screen=" + screen + (PREVIEW ? "&preview=1" : "") + "&fresh=1&size=" + innerWidth + "x" + innerHeight;
   const ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws" + qs);
   ws.onopen = () => dot && dot.classList.add("ok");
   ws.onclose = () => { dot && dot.classList.remove("ok"); setTimeout(() => openSocket(screen, onEvent, dot), 2000); };
