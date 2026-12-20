@@ -341,3 +341,16 @@ async def test_a_corner_from_before_3_3_becomes_top_or_bottom(client, srv, tmp_p
     assert (await client.post("/api/settings", json={"tiktok_cards_place": "bottom-right"})).status == 200     # an old backup
     assert srv.S["tiktok_cards_place"] == "bottom"
     assert (await client.post("/api/settings", json={"tiktok_cards_place": "middle"})).status == 400
+
+
+async def test_cards_come_in_changing_colors(client, live, ttoverlay):
+    live.COLOR_BAG.update(left=[], last="")
+    got = [live.card_color()["color"] for _ in range(80)]
+    assert set(got[:8]) == set(live.CARD_COLORS)                                # every color gets its turn
+    assert all(a != b for a, b in zip(got, got[1:]))
+    await client.post("/api/test/tiktok?kind=streak")
+    assert (await ttoverlay.next("viewer_card"))["color"] in live.CARD_COLORS
+    await client.post("/api/test/tiktok?kind=new")
+    assert (await ttoverlay.next("viewer_welcome"))["color"] in live.CARD_COLORS
+    assert (await client.post("/api/settings", json={"tiktok_cards_colors": False})).status == 200
+    assert live.card_color() == {}

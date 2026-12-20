@@ -23,7 +23,8 @@
      a big one in the middle: ev = { card: new|away, seconds, title, line, person }.
    Moments.goal(host, ev, { lite })
      a like or share goal reached: ev = { kind, at, text, seconds, next: {at, text} }.
-   For these two, opts.burst is where their confetti falls, if not in host. */
+   These three take ev.color, the card's colour (without it, one per kind of card).
+   For the last two, opts.burst is where their confetti falls, if not in host. */
 (function () {
   "use strict";
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -223,6 +224,13 @@ void main() { v = vec2((p.x + 1.0) / 2.0, (1.0 - p.y) / 2.0); gl_Position = vec4
 .mo-hiname { font-weight: 800; font-size: 5vh; line-height: 1.15; max-width: 70vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mo-hiline { font-weight: 600; font-size: 3.2vh; color: #d9d0ea; margin-top: .6vh; }
 .mo-hinext { font-weight: 600; font-size: 2.5vh; color: #b5abc9; margin-top: 1.6vh; }
+.mo-vcard.tint { border: .3vh solid var(--c); background: color-mix(in srgb, var(--c) 20%, rgba(14, 8, 22, .92)); box-shadow: 0 0 2.6vh color-mix(in srgb, var(--c) 40%, transparent), 0 1vh 3vh rgba(0, 0, 0, .45); }
+.mo-vcard.tint .mo-pic { background: color-mix(in srgb, var(--c) 50%, #160c22); border-color: var(--c); }
+.mo-vcard.tint:not([data-card="watch"]) .mo-vline { color: color-mix(in srgb, var(--c) 72%, #fff); }
+.mo-vcard.tint .mo-vsmall:not(.done) { color: color-mix(in srgb, var(--c) 25%, #d9d0ea); }
+.mo-vcard.tint .mo-vbar:not(.done) i { background: var(--c); }
+.mo-hi.tint .mo-hibox { background: color-mix(in srgb, var(--c) 20%, rgba(14, 8, 22, .92)); box-shadow: 0 0 5vh color-mix(in srgb, var(--c) 40%, transparent), 0 2vh 6vh rgba(0, 0, 0, .5); }
+.mo-hi.tint .mo-pic { background: color-mix(in srgb, var(--c) 35%, #160c22); }
 @keyframes mo-wave { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(20deg); } 75% { transform: rotate(-12deg); } }
 @keyframes mo-bump { 0% { transform: scale(1); } 40% { transform: scale(1.35); } 100% { transform: scale(1); } }`;
     document.head.appendChild(st);
@@ -432,10 +440,17 @@ void main() { v = vec2((p.x + 1.0) / 2.0, (1.0 - p.y) / 2.0); gl_Position = vec4
     return el;
   }
 
+  function tint(el, color) {
+    if (!/^#[0-9a-f]{6}$/i.test(color || "")) return;
+    el.classList.add("tint");
+    el.style.setProperty("--c", color);
+  }
+
   function viewer(host, ev) {
     css();
     const p = ev.person || {}, el = document.createElement("div");
     el.className = "mo-vcard";
+    tint(el, ev.color);
     el.dataset.card = ev.card; el.dataset.place = ev.place || "bottom-right";
     const fire = ev.card === "watch" ? ev.streak : ev.count;        // their streak, shown in the fire
     let more = "";
@@ -465,6 +480,7 @@ void main() { v = vec2((p.x + 1.0) / 2.0, (1.0 - p.y) / 2.0); gl_Position = vec4
     const p = ev.person || {}, el = document.createElement("div");
     el.className = "mo-hi";
     el.style.setProperty("--c", ev.card === "away" ? "#b483ff" : "#25f4ee");
+    tint(el, ev.color);
     el.innerHTML = `<div class="mo-hibox"><div class="mo-hipic">${picOf(p)}<span class="mo-wave" aria-hidden="true">👋</span></div>
       <div class="mo-hititle">${esc(ev.title)}</div><div class="mo-hiname">${esc(p.name)}</div><div class="mo-hiline">${esc(ev.line)}</div></div>`;
     fixPic(el, p);
@@ -477,6 +493,7 @@ void main() { v = vec2((p.x + 1.0) / 2.0, (1.0 - p.y) / 2.0); gl_Position = vec4
     const el = document.createElement("div"), what = ev.kind === "shares" ? "shares" : "likes";
     el.className = "mo-hi";
     el.style.setProperty("--c", "#ffc34d");
+    tint(el, ev.color);
     el.innerHTML = `<div class="mo-hibox"><div class="mo-hititle">${Number(ev.at).toLocaleString()} ${what}!</div>`
       + `<div class="mo-hiname long">${esc(ev.text || "Goal reached")}</div>`
       + (ev.next ? `<div class="mo-hinext">Next: ${Number(ev.next.at).toLocaleString()} ${what}${ev.next.text ? ", " + esc(ev.next.text) : ""}</div>` : "") + `</div>`;
