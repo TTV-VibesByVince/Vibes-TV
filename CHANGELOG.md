@@ -4,6 +4,13 @@ What changed in each version of Vibe TV. The version is shown at the top of
 the settings page. MixItUp URLs that worked in an earlier version keep
 working in later ones.
 
+## 3.2.1 (2026-12-19)
+
+- **Open pages update themselves.** An overlay or widget left open in your
+  streaming software kept running the old version after an update, so new cards
+  only showed in the Settings preview. Now it loads the new one by itself.
+- **The TikTok card tests say so** when no overlay is open.
+
 ## 3.2 (2026-12-19)
 
 - **The stream overlay fits a vertical canvas.** A Browser source that's taller

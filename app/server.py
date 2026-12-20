@@ -62,7 +62,7 @@ from viewers import Viewers, duration, key_of
 from twitch_live import TwitchLive
 from tts import VOICE_RE, Speaker
 
-VERSION = "3.2"
+VERSION = "3.2.1"
 
 BASE = Path(__file__).parent
 STATIC = BASE / "static"
@@ -2719,6 +2719,9 @@ async def favicon(request):
     return web.FileResponse(STATIC / "icon" / "favicon.ico", headers={"Cache-Control": "max-age=86400"})
 
 
+RELOADED = set()        # old pages told to load themselves again
+
+
 async def ws_handler(request):
     ws = web.WebSocketResponse(heartbeat=20)
     await ws.prepare(request)
@@ -2729,6 +2732,10 @@ async def ws_handler(request):
     who = f"{screen}{' preview' if preview else ''}"
     log.info("%s connected (%d tv, %d overlay)", who, tv.count("tv"), tv.count("overlay"))
     await ws.send_str(json.dumps({"type": "hello", "version": VERSION, "screen": screen, **screen_info()}))
+    old = (request.remote, screen)
+    if not preview and not request.query.get("fresh") and old not in RELOADED:
+        RELOADED.add(old)                       # a page from before 3.2.1, left open through the update: once, so it can't loop
+        await ws.send_str(json.dumps({"type": "reload"}))
     if screen == "tiktok":
         await ws.send_str(json.dumps(stats_message()))
     elif screen == "credits":
@@ -3324,6 +3331,8 @@ async def api_test_tiktok(request):
         else:
             why = None
             watch_card(p, 4 * 3600 + 25 * 60, 12, 4)
+        if not why and not tv.count("overlay"):
+            return web.json_response({"ok": True, "result": "Playing in the preview only: no overlay is open in your streaming software"})
         return web.json_response({"ok": not why, "result": why or f"Playing on the overlay, with {p['name']}"})
     if kind == "goal":
         which = "shares" if request.query.get("of") == "shares" else "likes"
@@ -3527,10 +3536,17 @@ async def on_cleanup(app):
     await tv.session.close()
 
 
+async def static_headers(request, response):
+    """Browsers ask whether a script changed before using their copy, so an update is never half old."""
+    if request.path.startswith("/static/"):
+        response.headers.setdefault("Cache-Control", "no-cache")
+
+
 def make_app():
     for d in (MEDIA, CACHE, CONFIG):
         d.mkdir(parents=True, exist_ok=True)
     app = web.Application(middlewares=[request_log, admin_auth], client_max_size=4 * 1024 * 1024)
+    app.on_response_prepare.append(static_headers)
     app.on_startup.append(on_startup)
     app.on_cleanup.append(on_cleanup)
     app.router.add_get("/", index)

@@ -171,13 +171,22 @@ const CARD_TYPES = ["shoutout", "raid", "follow", "gift", "sub", "resub", "bits"
 /* ── the websocket to the server, reconnecting by itself ─────────────
    screen: "tv" or "overlay". onEvent(message) handles each broadcast;
    dot (optional) turns red while disconnected. */
+let pageVersion = null;                  // the version this page was loaded from
 function openSocket(screen, onEvent, dot) {
-  const qs = "?screen=" + screen + (PREVIEW ? "&preview=1" : "");
+  const qs = "?screen=" + screen + (PREVIEW ? "&preview=1" : "") + "&fresh=1";
   const ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws" + qs);
   ws.onopen = () => dot && dot.classList.add("ok");
   ws.onclose = () => { dot && dot.classList.remove("ok"); setTimeout(() => openSocket(screen, onEvent, dot), 2000); };
   ws.onerror = () => ws.close();
-  ws.onmessage = e => onEvent(JSON.parse(e.data));
+  ws.onmessage = e => {
+    const ev = JSON.parse(e.data);
+    if (ev.type === "hello" && ev.version) {
+      // Vibe TV was updated while this page stayed open (in OBS that can be days): get the new page
+      if (pageVersion && ev.version !== pageVersion) return location.reload();
+      pageVersion = ev.version;
+    }
+    onEvent(ev);
+  };
 }
 
 /* ── text to speech: the server sends {type:"tts", src, volume, ...} ──
