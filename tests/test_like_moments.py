@@ -25,51 +25,51 @@ def test_the_counts_say_before_and_after(srv):
     assert srv.tiktok_stats.like(viewer("Bob"), 0) == (0, 0)
 
 
-async def test_it_plays_once_when_a_viewer_crosses_the_line(client, moments, overlay):
+async def test_it_plays_once_when_a_viewer_crosses_the_line(client, moments, ttoverlay):
     srv = moments
     srv.tiktok.like(viewer("Ann", "https://p16.tiktokcdn.com/ann.jpg"), 60)
-    assert await overlay.next("like_moment", timeout=0.3) is None              # not there yet
+    assert await ttoverlay.next("like_moment", timeout=0.3) is None              # not there yet
     srv.tiktok.like(viewer("Ann"), 52)                                         # TikTok sends likes in bursts: 112
-    msg = await overlay.next("like_moment")
+    msg = await ttoverlay.next("like_moment")
     assert msg["person"] == {"name": "Ann", "avatar": "https://p16.tiktokcdn.com/ann.jpg", "likes": 100, "test": False}
     assert msg["video"]["src"] == "/media/balloon.mp4" and msg["key"] is True and msg["place"] == "center" and msg["name"] is True
     for _ in range(5):
         srv.tiktok.like(viewer("Ann"), 40)                                     # past it: once per live
     srv.tiktok.like(viewer("Bob"), 100)                                        # someone else gets their own
-    assert (await overlay.next("like_moment"))["person"]["name"] == "Bob"
-    assert await overlay.next("like_moment", timeout=0.3) is None
+    assert (await ttoverlay.next("like_moment"))["person"]["name"] == "Bob"
+    assert await ttoverlay.next("like_moment", timeout=0.3) is None
 
 
-async def test_a_new_live_starts_everyone_again(client, moments, overlay):
+async def test_a_new_live_starts_everyone_again(client, moments, ttoverlay):
     srv = moments
     srv.tiktok_stats.new_live("room1")
     srv.tiktok.like(viewer("Ann"), 150)
-    assert await overlay.next("like_moment")
+    assert await ttoverlay.next("like_moment")
     srv.tiktok_stats.new_live("room2")
     srv.tiktok.like(viewer("Ann"), 150)
-    assert await overlay.next("like_moment")
+    assert await ttoverlay.next("like_moment")
 
 
-async def test_many_at_once_take_turns_and_too_many_are_skipped(client, moments, overlay, monkeypatch):
+async def test_many_at_once_take_turns_and_too_many_are_skipped(client, moments, ttoverlay, monkeypatch):
     srv = moments
     monkeypatch.setattr(srv.vibesmas, "video_seconds", lambda p: 0.3)
     for i in range(9):
         srv.tiktok.like(viewer(f"Fan{i}"), 100)
-    first = await overlay.next("like_moment")
-    assert await overlay.next("like_moment", timeout=0.15) is None             # the next waits its turn
+    first = await ttoverlay.next("like_moment")
+    assert await ttoverlay.next("like_moment", timeout=0.15) is None             # the next waits its turn
     got = [first["person"]["name"]]
-    while (m := await overlay.next("like_moment", timeout=1)):
+    while (m := await ttoverlay.next("like_moment", timeout=1)):
         got.append(m["person"]["name"])
     assert got == [f"Fan{i}" for i in range(5)]                                 # five in line, the rest skipped
 
 
-async def test_off_or_without_a_video_nothing_plays(client, moments, overlay):
+async def test_off_or_without_a_video_nothing_plays(client, moments, ttoverlay):
     srv = moments
     srv.S.data["tiktok_like_moment_on"] = False
     srv.tiktok.like(viewer("Ann"), 200)
     srv.S.data.update(tiktok_like_moment_on=True, tiktok_like_moment_video="")
     srv.tiktok.like(viewer("Bob"), 200)
-    assert await overlay.next("like_moment", timeout=0.3) is None
+    assert await ttoverlay.next("like_moment", timeout=0.3) is None
     assert srv.tiktok_stats.data["likes"] == 400                                # the counts still count
 
 
@@ -81,11 +81,11 @@ async def test_a_broken_moment_never_stops_the_counting(srv, monkeypatch):
     assert srv.tiktok_stats.data["likes"] == 150
 
 
-async def test_the_test_button_and_settings(client, moments, overlay):
+async def test_the_test_button_and_settings(client, moments, ttoverlay):
     srv = moments
     r = await (await client.post("/api/test/tiktok?kind=like_moment")).json()
     assert r["ok"] and "reached 100 likes" in r["result"]
-    msg = await overlay.next("like_moment")
+    msg = await ttoverlay.next("like_moment")
     assert msg["person"]["test"] is True
     srv.S.data["tiktok_like_moment_video"] = ""
     assert (await (await client.post("/api/test/tiktok?kind=like_moment")).json()) == {"ok": False, "result": "pick a video first"}
@@ -97,18 +97,18 @@ async def test_the_test_button_and_settings(client, moments, overlay):
     assert ok.status == 200 and srv.S["tiktok_like_moment_place"] == "right" and srv.S["tiktok_like_moment_at"] == 250
 
 
-async def test_their_name_can_come_in_partway(client, moments, overlay):
+async def test_their_name_can_come_in_partway(client, moments, ttoverlay):
     """Like the balloon popping: their name shows at a set second, for so long, then fades.
     The moment lasts until the name's gone, even past a short video."""
     srv = moments
     msg = None
     srv.like_moment({"name": "Ann", "avatar": "", "likes": 100})
-    msg = await overlay.next("like_moment")
+    msg = await ttoverlay.next("like_moment")
     assert "reveal" not in msg                                               # 0 = up the whole video, as before
     srv.S.data["tiktok_like_moment_reveal"] = 4.25                             # until the video ends (hold 0)
     assert srv.like_moment({"name": "Bob", "avatar": "", "likes": 100}) is None
     assert srv.MOMENTS["queue"][-1]["seconds"] == pytest.approx(4.25 + 1 + srv.LIKE_FADE)   # this test video is short
-    msg = await overlay.next("like_moment", timeout=10)
+    msg = await ttoverlay.next("like_moment", timeout=10)
     assert msg["person"]["name"] == "Bob" and msg["reveal"] == 4.25 and msg["hold"] == 0
     srv.S.data["tiktok_like_moment_hold"] = 2.5                              # or a set time
     srv.like_moment({"name": "Di", "avatar": "", "likes": 100})

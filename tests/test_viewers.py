@@ -150,11 +150,11 @@ def test_watch_time_in_words(secs, words):
 
 
 # ── the cards ──
-async def test_first_timers_queue_up(client, live, overlay):
+async def test_first_timers_queue_up(client, live, ttoverlay):
     for n in ("Ann", "Bob", "Cy"):
         live.tiktok.chat(viewer(n), "hi")
     live.tiktok.chat(viewer("Ann"), "hi again")
-    msg = await overlay.next("viewer_welcome")
+    msg = await ttoverlay.next("viewer_welcome")
     assert msg["card"] == "new" and msg["title"] == "Welcome!" and msg["line"] == "First time here!" and msg["person"]["name"] == "Ann"
     assert [m["person"]["name"] for m in queued(live)] == ["Bob", "Cy"]
 
@@ -174,11 +174,11 @@ def come_back(srv, lives, days_away=1):
     srv.tiktok.join(viewer("Ann"))
 
 
-async def test_a_regular_gets_a_small_card_when_they_join(client, live, overlay):
+async def test_a_regular_gets_a_small_card_when_they_join(client, live, ttoverlay):
     live.S.data["tiktok_streaks_on"] = False
     come_back(live, 3)
-    msg = await overlay.next("viewer_card")
-    assert msg["card"] == "back" and msg["title"] == "Welcome back, Ann!" and msg["place"] == "bottom-right"
+    msg = await ttoverlay.next("viewer_card")
+    assert msg["card"] == "back" and msg["title"] == "Welcome back, Ann!" and msg["place"] == "bottom"
     live.tiktok.join(viewer("Ann"))
     live.tiktok.like(viewer("Ann"), 5)                                       # once per live
     assert queued(live) == []
@@ -189,16 +189,16 @@ async def test_not_a_regular_yet(client, live):
     assert queued(live) == [] and not live.CARDS["task"]
 
 
-async def test_back_after_a_month_is_a_big_card(client, live, overlay):
+async def test_back_after_a_month_is_a_big_card(client, live, ttoverlay):
     come_back(live, 1, days_away=31)
-    msg = await overlay.next("viewer_welcome")
+    msg = await ttoverlay.next("viewer_welcome")
     assert msg["card"] == "away" and msg["title"] == "Welcome back!" and msg["person"]["name"] == "Ann"
 
 
-async def test_a_streak_card_takes_the_place_of_the_welcome(client, live, overlay):
+async def test_a_streak_card_takes_the_place_of_the_welcome(client, live, ttoverlay):
     come_back(live, 4)
     live.tiktok.like(viewer("Ann"), 5)                                       # 5 in a row, before the welcome even showed
-    msg = await overlay.next("viewer_card")
+    msg = await ttoverlay.next("viewer_card")
     assert msg["card"] == "streak" and msg["count"] == 5 and queued(live) == []
     assert f"{msg['title']} {msg['line']}" == "Ann is on a 5 Stream streak!"
 
@@ -210,12 +210,12 @@ async def test_gifts_go_before_waiting_welcomes(client, live):
     assert queued(live)[0]["type"] == "gift_fx"
 
 
-async def test_watchtime_answers(client, live, overlay):
+async def test_watchtime_answers(client, live, ttoverlay):
     live.S.data.update(tiktok_welcome_new=False, tiktok_watch_hours=2.0)
     live.tiktok.chat(viewer("Ann", "https://p16.tiktokcdn.com/a.jpg"), "hello")
     live.crowd.t.now += 29 * 60
     assert live.tiktok.chat(viewer("Ann"), "!WatchTime please") is None
-    msg = await overlay.next("viewer_card")
+    msg = await ttoverlay.next("viewer_card")
     assert msg["card"] == "watch" and msg["line"] == "29 minutes" and msg["person"] == {"name": "Ann", "avatar": "https://p16.tiktokcdn.com/a.jpg"}
     assert msg["need"] == {"part": 0.242, "done": False, "text": "1 hour 31 minutes until you can play"}
     live.tiktok.chat(viewer("Ann"), "!watchtime")                            # not again right away
@@ -223,7 +223,7 @@ async def test_watchtime_answers(client, live, overlay):
     live.crowd.set_watched("ann", 3 * HOUR)
     live.CARDS["watch"].clear()
     live.tiktok.chat(viewer("Ann"), "!watchtime")
-    assert (await overlay.next("viewer_card", timeout=12))["need"]["text"] == "Ready to play!"
+    assert (await ttoverlay.next("viewer_card", timeout=12))["need"]["text"] == "Ready to play!"
 
 
 async def test_who_is_never_kept(client, live):
@@ -262,26 +262,26 @@ LADDER = {"likes": [{"at": 500, "do": "none", "text": "Big one"}, {"at": 100, "d
           "shares": [{"at": 2, "do": "roulette", "prize": "Game key", "text": "Roulette!"}]}
 
 
-async def test_shares_show_and_unlock_the_roulette(client, live, overlay):
+async def test_shares_show_and_unlock_the_roulette(client, live, ttoverlay):
     live.S.data["roulette_on"] = True
     assert (await client.post("/api/settings", json={"tiktok_goals": LADDER})).status == 200
     live.tiktok.share(viewer("Ann"))
-    msg = await overlay.next("viewer_card")
+    msg = await ttoverlay.next("viewer_card")
     assert msg["line"] == "shared the LIVE!" and msg["goal"] == {"n": 1, "at": 2, "text": "Roulette!"}
     live.tiktok.share(viewer("Ann"))                                         # the same person again: once every few minutes
     assert live.game.phase == "idle"
     live.tiktok.share(viewer("Bob"))
-    msg = await overlay.next("goal")
+    msg = await ttoverlay.next("goal")
     assert msg["kind"] == "shares" and msg["at"] == 2 and msg["next"] is None
     assert live.game.phase == "lobby" and live.game.prize == "Game key"
 
 
-async def test_like_goals_move_on_and_play_once(client, live, overlay):
+async def test_like_goals_move_on_and_play_once(client, live, ttoverlay):
     await client.post("/api/settings", json={"tiktok_goals": LADDER})
     live.tiktok.like(viewer("Ann"), 60)
     assert live.goals_now()["likes"] == {"at": 100, "text": "Party", "done": False}      # sorted, whatever order they were typed in
     live.tiktok.like(viewer("Ann"), 60)
-    msg = await overlay.next("goal")
+    msg = await ttoverlay.next("goal")
     assert msg["at"] == 100 and msg["next"] == {"at": 500, "text": "Big one"}
     live.tiktok.like(viewer("Ann"), 60)
     assert queued(live) == [] and live.goals_now()["likes"]["at"] == 500
@@ -295,16 +295,49 @@ async def test_coming_in_partway_does_not_replay_old_goals(client, live):
     assert queued(live) == [] and not live.MOMENTS["task"]
 
 
-async def test_goals_are_checked_and_can_be_tested(client, live, overlay):
+async def test_goals_are_checked_and_can_be_tested(client, live, ttoverlay):
     for bad in ({"likes": [{"at": 5, "do": "explode"}]}, {"likes": [{"at": 5, "do": "video", "video": "no.mp4"}]},
                 {"shares": [{"at": 5, "do": "command"}]}, {"likes": ["x"]}):
         assert (await client.post("/api/settings", json={"tiktok_goals": bad})).status == 400, bad
     await client.post("/api/settings", json={"tiktok_goals": LADDER})
     r = await (await client.post("/api/test/tiktok?kind=goal&of=shares&at=2")).json()
     assert r == {"ok": False, "result": "2 shares reached, but the roulette is off"}
-    assert (await overlay.next("goal"))["at"] == 2
+    assert (await ttoverlay.next("goal"))["at"] == 2
     for kind in ("new", "away", "back", "streak", "watch", "share_card"):
         assert (await (await client.post(f"/api/test/tiktok?kind={kind}")).json())["ok"], kind
     assert live.crowd.count() == 0                                           # tests never touch the real list
     state = await (await client.get("/api/state")).json()
     assert state["viewers"]["on"] and state["goals"]["likes"][0]["at"] == 100
+
+
+# ── /tiktok/overlay (3.3) ──
+async def test_tiktok_cards_have_their_own_page(client, live, overlay, ttoverlay):
+    page = await (await client.get("/tiktok/overlay")).text()
+    assert page == await (await client.get("/overlay")).text()                   # one page, two addresses
+    live.CARDS["queue"].clear()
+    live.MOMENTS["queue"].clear()
+    for kind, sent in (("streak", "viewer_card"), ("new", "viewer_welcome"), ("gift_fx", "gift_fx")):
+        r = await (await client.post(f"/api/test/tiktok?kind={kind}")).json()
+        assert r["ok"] and "isn't open" in r["result"]                           # only previews are open here
+        assert await ttoverlay.next(sent)
+    assert await overlay.next("viewer_card", "viewer_welcome", "gift_fx", timeout=0.3) is None      # the stream overlay stays clean
+    await client.post("/api/test/tiktok?kind=follow")
+    assert await overlay.next("follow") and await ttoverlay.next("follow", timeout=0.3) is None     # and alerts stay there
+
+
+async def test_settings_show_the_tiktok_overlays_size(client, live):
+    ws = await client.ws_connect("/ws?screen=tiktok_overlay&fresh=1&size=1080x1920")
+    hello = await ws.receive_json()
+    assert hello["tiktok_overlay"] == {"scale": 1.0, "opacity": 0.85, "tall_top": 10.0, "tall_bottom": 30.0}
+    assert (await (await client.get("/api/state")).json())["status"]["tiktok_overlays"] == ["1080x1920"]
+    assert "isn't open" not in (await (await client.post("/api/test/tiktok?kind=streak")).json())["result"]
+    await ws.close()
+
+
+async def test_a_corner_from_before_3_3_becomes_top_or_bottom(client, srv, tmp_path):
+    old = tmp_path / "old.json"
+    old.write_text('{"tiktok_cards_place": "top-left"}', "utf-8")
+    assert srv.Settings(old)["tiktok_cards_place"] == "top"
+    assert (await client.post("/api/settings", json={"tiktok_cards_place": "bottom-right"})).status == 200     # an old backup
+    assert srv.S["tiktok_cards_place"] == "bottom"
+    assert (await client.post("/api/settings", json={"tiktok_cards_place": "middle"})).status == 400

@@ -62,7 +62,7 @@ from viewers import Viewers, duration, key_of
 from twitch_live import TwitchLive
 from tts import VOICE_RE, Speaker
 
-VERSION = "3.2"
+VERSION = "3.3"
 
 BASE = Path(__file__).parent
 STATIC = BASE / "static"
@@ -237,7 +237,10 @@ SCHEMA = {
     "tiktok_goals":         (dict,  {}),          # {"likes": [{"at", "do", "text", "video", "key", "prize", "command"}], "shares": [...]}
     "tiktok_goal_volume":   (float, 0.6),         # a goal's video
     "tiktok_share_on":      (bool,  False),       # a card when someone shares the live
-    "tiktok_cards_place":   (str,   "bottom-right"),   # the small cards: shares, welcome back, streaks, watch time
+    "tiktok_cards_place":   (str,   "bottom"),    # the small cards: shares, welcome back, streaks, watch time
+    "tiktok_overlay_scale": (float, 1.0),         # /tiktok/overlay, the TikTok cards' own page
+    "tiktok_overlay_top":   (float, 10.0),        # % kept clear at the top (TikTok's name bar)
+    "tiktok_overlay_bottom": (float, 30.0),       # ... and at the bottom (TikTok's chat and buttons)
     "tiktok_welcome_new":   (bool,  False),       # a big card the first time ever someone chats
     "tiktok_welcome_back":  (bool,  False),       # a small one when a regular comes in
     "tiktok_welcome_away":  (bool,  False),       # a big one for someone who's been away
@@ -318,6 +321,7 @@ LIMITS = {"card_seconds": (2, 60), "raid_seconds": (4, 60),
           "streak_seconds": (3, 60), "modiversary_seconds": (4, 60), "gigantify_seconds": (3, 60),
           "overlay_scale": (0.5, 2), "overlay_opacity": (0.2, 1), "overlay_seconds": (2, 30), "overlay_darken": (0, 0.9),
           "overlay_tall_top": (0, 30), "overlay_tall_bottom": (0, 50),
+          "tiktok_overlay_scale": (0.5, 2), "tiktok_overlay_top": (0, 30), "tiktok_overlay_bottom": (0, 50),
           "tiktok_cmds_per": (1, 8), "tiktok_cmds_seconds": (1.5, 60), "tiktok_cmds_lightning_seconds": (2, 120), "tiktok_cmds_scale": (0.5, 3),
           "tiktok_cmds_opacity": (0, 1),
           "roulette_lobby": (10, 600), "roulette_min": (1, 100), "roulette_claim": (0, 600), "roulette_skip": (0, 10),
@@ -426,7 +430,8 @@ def from_twitch(kind):
     """Does this alert play straight from Twitch?"""
     return S["alert_sources"].get(SOURCE_KEY.get(kind, kind)) == "twitch"
 SCREENS = ("tv", "overlay")
-WIDGET_SCREENS = ("tiktok", "credits", "brb", "roulette")      # pages that listen but have no alert queue
+TIKTOK_OVERLAY = "tiktok_overlay"           # /tiktok/overlay: everything that's only for a TikTok LIVE (3.3)
+WIDGET_SCREENS = ("tiktok", TIKTOK_OVERLAY, "credits", "brb", "roulette")      # pages that listen but have no alert queue
 # Where each kind of alert plays. Subs and resubs share "sub".
 ROUTE_EVENTS = ["shoutout", "raid", "follow", "sub", "bits", "gift", "streak", "modiversary",
                 "gigantify", "message", "welcome", "hype", "tiktok_gift", "tts"]
@@ -566,6 +571,7 @@ class Settings:
         try:
             saved = json.loads(path.read_text("utf-8"))
             self.data.update({k: v for k, v in saved.items() if k in SCHEMA})
+            self.data["tiktok_cards_place"] = str(self.data["tiktok_cards_place"]).split("-")[0]     # a corner, before 3.3
         except FileNotFoundError:
             pass
         except Exception as e:
@@ -615,9 +621,14 @@ class Settings:
             if key == "tv_mode" and val not in ("auto", "full", "lite"):
                 errors.append("tv_mode: auto, full or lite")
                 continue
-            if key in ("overlay_position", "tiktok_cards_place") and val not in OVERLAY_POSITIONS:
+            if key == "overlay_position" and val not in OVERLAY_POSITIONS:
                 errors.append(f"{key}: " + ", ".join(OVERLAY_POSITIONS))
                 continue
+            if key == "tiktok_cards_place":
+                if val not in ("top", "bottom") + tuple(OVERLAY_POSITIONS):
+                    errors.append("tiktok_cards_place: top or bottom")
+                    continue
+                val = clean[key] = val.split("-")[0]        # a corner, in a backup from before 3.3
             if key == "theme" and val not in THEMES:
                 errors.append("theme: unknown theme")
                 continue
@@ -758,10 +769,15 @@ def overlay_info():
             "tall_top": S["overlay_tall_top"], "tall_bottom": S["overlay_tall_bottom"]}
 
 
+def tiktok_overlay_info():
+    return {"scale": S["tiktok_overlay_scale"], "opacity": S["overlay_opacity"],
+            "tall_top": S["tiktok_overlay_top"], "tall_bottom": S["tiktok_overlay_bottom"]}
+
+
 def screen_info():
     """Sent to every screen on connect and whenever these settings change.
     The TV uses the logo part; the overlay uses the overlay part."""
-    return {**logo_info(), "overlay": overlay_info(), "widgets": widget_info(), "commands": commands_info(),
+    return {**logo_info(), "overlay": overlay_info(), "tiktok_overlay": tiktok_overlay_info(), "widgets": widget_info(), "commands": commands_info(),
             "credits": credits_info(),
             "vibesmas": vibesmas_info()}
 
@@ -1055,6 +1071,10 @@ class TV:
     def count(self, screen):
         """Connected screens of one kind, not counting settings-page previews."""
         return sum(1 for c in self.clients.values() if c["screen"] == screen and not c["preview"])
+
+    def sizes(self, screen):
+        """How big each open page of one kind is ("1080x1920"), so Settings can show it."""
+        return [c.get("size", "") for c in self.clients.values() if c["screen"] == screen and not c["preview"]]
 
     @property
     def tv_count(self):
@@ -2017,7 +2037,7 @@ def liked(who, before, after):
 
 
 def like_moment(person, test=False):
-    """Queue the moment for the overlay. Returns why not, or None."""
+    """Queue the moment for the TikTok overlay. Returns why not, or None."""
     video = like_video()
     if not video:
         return "pick a video first"
@@ -2032,7 +2052,7 @@ def like_moment(person, test=False):
     if S["tiktok_like_moment_name"] and S["tiktok_like_moment_reveal"] > 0:     # their name at the pop, then a fade
         msg.update(reveal=S["tiktok_like_moment_reveal"], hold=S["tiktok_like_moment_hold"])
         seconds = max(seconds, msg["reveal"] + (msg["hold"] or 1) + LIKE_FADE)   # never cut short by a short video
-    return queue_moment(msg, ["overlay"], seconds, skippable=True)
+    return queue_moment(msg, [TIKTOK_OVERLAY], seconds, skippable=True)
 
 
 def queue_moment(msg, screens, seconds, skippable=False, welcome=False):
@@ -2066,7 +2086,7 @@ TT_TESTER = {"user": "tiktok_tester", "display": "TikTok Tester", "avatar": ""}
 
 
 def small_card(card, person, title, line, extra=None, first=False):
-    """A small card in its corner of the overlay, one at a time. first: someone asked for it. Returns why not, or None."""
+    """A small card on the TikTok overlay, one at a time. first: someone asked for it. Returns why not, or None."""
     q = CARDS["queue"]
     if card in ("back", "share") and len(q) >= CARDS_MAX:
         return "too many waiting"
@@ -2085,7 +2105,7 @@ async def play_cards():
     q = CARDS["queue"]
     while q:
         msg = q.popleft()
-        await tv.broadcast(msg, "overlay")
+        await tv.broadcast(msg, TIKTOK_OVERLAY)
         await asyncio.sleep(msg["seconds"] + LIKE_GAP)
 
 
@@ -2094,7 +2114,7 @@ def big_card(card, person, title, line):
     waiting = sum(1 for m in MOMENTS["queue"] if m["welcome"])
     secs = 6.0 if waiting < 4 else 4.0
     return queue_moment({"type": "viewer_welcome", "card": card, "seconds": secs, "title": title, "line": line,
-                         "person": {"name": person.get("name") or "Someone", "avatar": person.get("avatar") or ""}}, ["overlay"], secs, welcome=True)
+                         "person": {"name": person.get("name") or "Someone", "avatar": person.get("avatar") or ""}}, [TIKTOK_OVERLAY], secs, welcome=True)
 
 
 def crowd_on():
@@ -2265,7 +2285,7 @@ def goal_reached(kind, g):
     steps = (S["tiktok_goals"] or {}).get(kind) or []
     after = next((s for s in steps if s["at"] > g["at"]), None)
     queue_moment({"type": "goal", "kind": kind, "at": g["at"], "text": g["text"], "seconds": 6.0, "confetti": g["do"] != "none",
-                  "next": {"at": after["at"], "text": after["text"]} if after else None}, ["overlay"], 4.0 if g["do"] == "video" else 6.0)
+                  "next": {"at": after["at"], "text": after["text"]} if after else None}, [TIKTOK_OVERLAY], 4.0 if g["do"] == "video" else 6.0)
     log.info("tiktok: goal of %d %s reached (%s)", g["at"], kind, g["do"])
     if g["do"] == "lights":
         if not S["govee_color_url"]:
@@ -2276,7 +2296,7 @@ def goal_reached(kind, g):
         if not video:
             return "its video is missing"
         queue_moment({"type": "gift_fx", "fx": "video", "video": {**video, "volume": S["tiktok_goal_volume"]}, "key": g["key"], "place": "center"},
-                     ["overlay"], video["seconds"])
+                     [TIKTOK_OVERLAY], video["seconds"])
     elif g["do"] == "roulette":
         if not S["roulette_on"]:
             return "the roulette is off"
@@ -2395,7 +2415,7 @@ def gifted(who, name, image, coins_each, count, test=False):
     source, e = gift_effect(name, coins)
     if e["fx"] == "none" and not e["lights"]:
         return False, f"{source}: no effect"
-    screens = ["overlay"] + (["tv"] if e["tv"] else [])
+    screens = [TIKTOK_OVERLAY] + (["tv"] if e["tv"] else [])
     if e["lights"]:
         later(gift_lights(image))
     if e["fx"] == "video":
@@ -2432,7 +2452,7 @@ def gift_streak(who, name, image, coins_each, count, done=False, test=False):
            "person": {"name": who.get("display") or who.get("user") or "Someone", "avatar": who.get("avatar") or ""},
            "gift": {"name": name, "image": image}, "count": max(1, int(count or 1)),
            "coins": max(0, int(coins_each or 0)) * max(1, int(count or 1))}
-    later(tv.broadcast(msg, "overlay"))
+    later(tv.broadcast(msg, TIKTOK_OVERLAY))
     return msg
 
 
@@ -2612,11 +2632,13 @@ async def credits_page(request):
 
 
 async def tiktok_widget(request):
-    """/tiktok/likes, /tiktok/likers, /tiktok/gifters, /tiktok/combined, /tiktok/commands"""
+    """/tiktok/overlay, /tiktok/likes, /tiktok/likers, /tiktok/gifters, /tiktok/combined, /tiktok/commands"""
+    if request.match_info["kind"] == "overlay":         # the stream overlay's page, with only the TikTok part
+        return web.FileResponse(STATIC / "overlay.html", headers={"Cache-Control": "no-cache"})
     if request.match_info["kind"] == "commands":
         return web.FileResponse(STATIC / "commands.html", headers={"Cache-Control": "no-cache"})
     if request.match_info["kind"] not in ("likes", "likers", "gifters", "combined"):
-        raise web.HTTPNotFound(text="use /tiktok/likes, /tiktok/likers, /tiktok/gifters, /tiktok/combined or /tiktok/commands")
+        raise web.HTTPNotFound(text="use /tiktok/overlay, /tiktok/likes, /tiktok/likers, /tiktok/gifters, /tiktok/combined or /tiktok/commands")
     return web.FileResponse(STATIC / "tiktok.html", headers={"Cache-Control": "no-cache"})
 
 
@@ -2719,16 +2741,24 @@ async def favicon(request):
     return web.FileResponse(STATIC / "icon" / "favicon.ico", headers={"Cache-Control": "max-age=86400"})
 
 
+RELOADED = set()        # old pages told to load themselves again
+
+
 async def ws_handler(request):
     ws = web.WebSocketResponse(heartbeat=20)
     await ws.prepare(request)
     preview = request.query.get("preview") == "1"
     asked = request.query.get("screen")
     screen = asked if asked in SCREENS + WIDGET_SCREENS else "tv"
-    tv.clients[ws] = {"screen": screen, "preview": preview}
+    size = request.query.get("size", "")
+    tv.clients[ws] = {"screen": screen, "preview": preview, "size": size if re.fullmatch(r"\d{1,5}x\d{1,5}", size) else ""}
     who = f"{screen}{' preview' if preview else ''}"
     log.info("%s connected (%d tv, %d overlay)", who, tv.count("tv"), tv.count("overlay"))
     await ws.send_str(json.dumps({"type": "hello", "version": VERSION, "screen": screen, **screen_info()}))
+    old = (request.remote, screen)
+    if not preview and not request.query.get("fresh") and old not in RELOADED:
+        RELOADED.add(old)                       # a page from before 3.2.1, left open through the update: once, so it can't loop
+        await ws.send_str(json.dumps({"type": "reload"}))
     if screen == "tiktok":
         await ws.send_str(json.dumps(stats_message()))
     elif screen == "credits":
@@ -3001,6 +3031,7 @@ async def status(request):
         "version": VERSION,
         "tvs_connected": tv.tv_count,
         "overlays_connected": tv.count("overlay"),
+        "tiktok_overlays_connected": tv.count(TIKTOK_OVERLAY),
         "widgets_connected": tv.count("tiktok"),
         "credits_connected": tv.count("credits"),
         "queued": tv.queue.qsize(),
@@ -3094,7 +3125,7 @@ async def api_state(request):
                    "twitch_api": tv.twitch.enabled, "last_lights": tv.last_govee, "lights_failed": tv.lights_failed, "vibesmas": {"on": vibesmas_on()},
                    "tiktok": tiktok.status(), "mixitup": mixit.status(), "wrapped": wrapped_mark(),
                    "roulette": {"phase": game.phase, "count": len(game.players), "test": game.test}, "tts": speaker.status(), "twitch_live": twitch_live.status(),
-                   "widgets_connected": tv.count("tiktok"), "credits_connected": tv.count("credits"),
+                   "tiktok_overlays": tv.sizes(TIKTOK_OVERLAY), "widgets_connected": tv.count("tiktok"), "credits_connected": tv.count("credits"),
                    "tiktok_stats": tiktok_stats.snapshot(3), "credits_stats": session.snapshot()["stats"], "activity": list(ACTIVITY)[:8],
                    "brb": {"phase": brb.phase, "pages": tv.count("brb"), "name": brb_name(),
                            "trivia_ready": len(brb.bank("trivia")), "polls_ready": len(brb.bank("polls")),
@@ -3284,6 +3315,11 @@ async def api_viewers(request):
                               "count": crowd.count()})
 
 
+def playing(what):
+    """What a test says, and why it can't be seen if the page isn't open."""
+    return what if tv.count(TIKTOK_OVERLAY) else f"{what}. Only in the preview: the TikTok overlay isn't open in your streaming software"
+
+
 async def api_test_tiktok(request):
     """Play a made-up TikTok alert (no TikTok connection needed):
     ?kind=follow|sub|gift|share|likes&size=small|medium|big, plus the usual &screen=.
@@ -3293,7 +3329,7 @@ async def api_test_tiktok(request):
     kind = request.query.get("kind", "gift")
     if kind == "gift_streak":
         later(test_streak())
-        return web.json_response({"ok": True, "result": "a Rose combo, ×25"})
+        return web.json_response({"ok": True, "result": playing("A Rose combo, ×25")})
     if kind == "gift_fx":
         gift = request.query.get("gift", "")[:40]
         tier = request.query.get("tier", "small")
@@ -3304,11 +3340,11 @@ async def api_test_tiktok(request):
             each = dict(GIFT_TIERS).get(tier, 1)
             image = ""
         ok, result = gifted({"user": "tiktok_tester", "display": "TikTok Tester", "avatar": ""}, gift or "Test gift", image, each, 1, test=True)
-        return web.json_response({"ok": ok, "result": result})
+        return web.json_response({"ok": ok, "result": playing(result) if ok else result})
     if kind == "like_moment":
         name = random.choice(TIKTOK_TEST_LIKERS)
         why = like_moment({"name": name, "avatar": "", "likes": int(S["tiktok_like_moment_at"])}, test=True)
-        return web.json_response({"ok": not why, "result": why or f"{name} reached {int(S['tiktok_like_moment_at'])} likes"})
+        return web.json_response({"ok": not why, "result": why or playing(f"{name} reached {int(S['tiktok_like_moment_at'])} likes")})
     if kind in ("new", "away", "back", "streak", "watch", "share_card"):
         p = {"name": random.choice(TIKTOK_TEST_LIKERS), "avatar": ""}
         if kind == "new":
@@ -3324,7 +3360,7 @@ async def api_test_tiktok(request):
         else:
             why = None
             watch_card(p, 4 * 3600 + 25 * 60, 12, 4)
-        return web.json_response({"ok": not why, "result": why or f"Playing on the overlay, with {p['name']}"})
+        return web.json_response({"ok": not why, "result": why or playing(f"Playing on the TikTok overlay, with {p['name']}")})
     if kind == "goal":
         which = "shares" if request.query.get("of") == "shares" else "likes"
         g = next((g for g in (S["tiktok_goals"] or {}).get(which) or [] if str(g["at"]) == request.query.get("at")), None)
@@ -3527,10 +3563,17 @@ async def on_cleanup(app):
     await tv.session.close()
 
 
+async def static_headers(request, response):
+    """Browsers ask whether a script changed before using their copy, so an update is never half old."""
+    if request.path.startswith("/static/"):
+        response.headers.setdefault("Cache-Control", "no-cache")
+
+
 def make_app():
     for d in (MEDIA, CACHE, CONFIG):
         d.mkdir(parents=True, exist_ok=True)
     app = web.Application(middlewares=[request_log, admin_auth], client_max_size=4 * 1024 * 1024)
+    app.on_response_prepare.append(static_headers)
     app.on_startup.append(on_startup)
     app.on_cleanup.append(on_cleanup)
     app.router.add_get("/", index)

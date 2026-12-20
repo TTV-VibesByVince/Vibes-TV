@@ -145,3 +145,15 @@ async def overlay(client):
     sock.hello = hello
     yield sock
     await ws.close()
+
+
+@pytest.fixture
+async def ttoverlay(client):
+    """A pretend TikTok overlay: /tiktok/overlay in the preview."""
+    ws = await client.ws_connect("/ws?screen=tiktok_overlay&preview=1")
+    hello = await ws.receive_json()
+    assert hello["type"] == "hello" and hello["screen"] == "tiktok_overlay"
+    sock = TVSocket(ws)
+    sock.hello = hello
+    yield sock
+    await ws.close()

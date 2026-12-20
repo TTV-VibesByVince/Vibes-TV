@@ -279,3 +279,23 @@ async def test_room_for_tiktok_on_a_vertical_canvas(client, overlay):
     assert (await client.post("/api/settings", json={"overlay_tall_top": 5, "overlay_tall_bottom": 40})).status == 200
     info = (await overlay.next("logo_src", timeout=2))["overlay"]
     assert (info["tall_top"], info["tall_bottom"]) == (5, 40)
+
+
+async def test_a_page_from_before_an_update_is_reloaded_once(client, srv):
+    srv.RELOADED.clear()
+
+    async def first(url):
+        ws = await client.ws_connect(url)
+        kinds = [(await ws.receive_json(timeout=2))["type"] for _ in range(2)]
+        await ws.close()
+        return kinds
+    assert await first("/ws?screen=tiktok") == ["hello", "reload"]
+    assert "reload" not in await first("/ws?screen=tiktok")              # never in a loop
+    assert "reload" not in await first("/ws?screen=overlay&fresh=1")     # today's pages see the version change themselves
+    assert "reload" not in await first("/ws?screen=overlay&preview=1")
+
+
+async def test_scripts_are_checked_for_updates(client):
+    r = await client.get("/static/moments.js")
+    assert r.headers["Cache-Control"] == "no-cache" and r.headers["Etag"]
+    assert (await client.get("/static/moments.js", headers={"If-None-Match": r.headers["Etag"]})).status == 304

@@ -7,11 +7,13 @@
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="icon" href="/static/icon/icon.svg" type="image/svg+xml">
 <link href="/static/fonts/fonts.css?v=3.0" rel="stylesheet">
-<link href="/static/shared.css" rel="stylesheet">
+<link href="/static/shared.css?v=3.3" rel="stylesheet">
 <style>
   /* The stream overlay: an OBS Browser Source (1920x1080, or 1080x1920 for a
      vertical scene). Fully transparent
-     until an alert plays; alerts are compact cards in one corner. */
+     until an alert plays; alerts are compact cards in one corner.
+     /tiktok/overlay is this page too, with only what's for a TikTok LIVE:
+     always the one-column layout, fitted to whatever size the source is. */
   :root { --accent: #9146ff; --op: .85; --s: 1; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { width: 100%; height: 100%; background: transparent; overflow: hidden; font-family: "Outfit", system-ui, sans-serif; color: #fff; }
@@ -203,7 +205,10 @@
   body.tall .mo-hi .mo-pic { width: 13vh; height: 13vh; font-size: 6vh; border-width: .6vh; }
   body.tall .mo-wave { font-size: 5.4vh; right: -2.4vh; }
   body.tall .mo-hititle { font-size: 5.4vh; } body.tall .mo-hiname { font-size: 3.9vh; } body.tall .mo-hiline { font-size: 2.6vh; } body.tall .mo-hinext { font-size: 2.1vh; margin-top: 1.1vh; }
-  body.tall .mo-card { bottom: calc(var(--tb, 30vh) + 2vh); }
+  body.tall .mo-card { bottom: calc(var(--tb, 30vh) + 2vh); max-width: 92cqw; }
+  body.tall .mo-card > * { min-width: 0; } body.tall .mo-card .mo-pic, body.tall .mo-card svg { flex: none; }
+  body.tall .mo-card .mo-name { overflow: hidden; text-overflow: ellipsis; }
+  body.tall:has(> .mo-like .mo-card) #colin { padding-bottom: calc(13vh / var(--z, .85)); }     /* a like moment's name sits at the bottom: cards go above it */
   body.tall .mo-video canvas, body.tall .mo-video video { object-fit: contain; }
 
   /* the roulette takes the middle of the column; the Vibesmas train runs above TikTok's chat */
@@ -244,15 +249,23 @@
 <div id="stage"></div>
 </div></div>
 
-<script src="/static/shared.js"></script>
-<script src="/static/vibesmas.js"></script>
-<script src="/static/roulette.js"></script>
-<script src="/static/moments.js"></script>
+<script src="/static/shared.js?v=3.3"></script>
+<script src="/static/vibesmas.js?v=3.3"></script>
+<script src="/static/roulette.js?v=3.3"></script>
+<script src="/static/moments.js?v=3.3"></script>
 <script>
 const stage = $("stage");
 /* ── a tall canvas: where things go, and shrinking when it's crowded ── */
-const tallQuery = matchMedia("(max-aspect-ratio: 1/1)"), TALL = tallQuery.matches;
-tallQuery.addEventListener("change", () => location.reload());
+const TIKTOK = location.pathname.startsWith("/tiktok/");                       // /tiktok/overlay
+const tallQuery = matchMedia("(max-aspect-ratio: 1/1)"), TALL = TIKTOK || tallQuery.matches;
+if (TIKTOK) {
+  document.title = "Vibe TV TikTok overlay";
+  let t = 0;                                    // resized in the streaming software: start again at the new size
+  addEventListener("resize", () => { clearTimeout(t); t = setTimeout(() => location.reload(), 700); });
+} else tallQuery.addEventListener("change", () => location.reload());
+// A source shaped like a phone has TikTok's own buttons over it. Any other shape is a box
+// someone placed themselves: use all of it.
+const PHONE = !TIKTOK || innerWidth / innerHeight < .66;
 document.body.classList.toggle("tall", TALL);
 const slot = id => TALL ? $(id) : document.body;
 const TALL_SIZE = .85;                          // of the wide layout's sizes: a phone shows the whole width
@@ -261,9 +274,11 @@ function fitTall() {
   if (!TALL) return;
   const col = $("col"), box = $("colin"), room = col.clientHeight;
   let z = TALL_SIZE * tallScale;
+  if (TIKTOK) z *= innerWidth / innerHeight * 16 / 9;      // as wide, next to the source, as on a 1080 x 1920 one
   for (let i = 0; i < 5; i++) {
     box.style.width = box.style.minHeight = 100 / z + "%";
     box.style.transform = `scale(${z})`;
+    box.style.setProperty("--z", z);
     const need = box.offsetHeight * z;
     if (need <= room + 2 || z <= .35) break;
     z = Math.max(.35, z * room / need * .99);
@@ -296,12 +311,12 @@ function applyConfig(info) {
   applyMode(info.tv_mode || "auto");
   if (info.vibesmas) VX = info.vibesmas;
   if (info.theme) THEME = info.theme;
-  const o = info.overlay || {};
+  const o = (TIKTOK ? info.tiktok_overlay : info.overlay) || {};
   document.body.dataset.pos = o.position || "bottom-left";
   document.documentElement.style.setProperty("--s", o.scale || 1);
   document.documentElement.style.setProperty("--op", o.opacity ?? .85);
-  document.documentElement.style.setProperty("--tt", (o.tall_top ?? 10) + "vh");
-  document.documentElement.style.setProperty("--tb", (o.tall_bottom ?? 30) + "vh");
+  document.documentElement.style.setProperty("--tt", (PHONE ? o.tall_top ?? 10 : 2) + "vh");
+  document.documentElement.style.setProperty("--tb", (PHONE ? o.tall_bottom ?? 30 : 2) + "vh");
   tallScale = o.scale || 1;
   fitTall();
 }
@@ -574,7 +589,7 @@ function hideTts() { stopTts(); $("ttsbox").classList.remove("on"); }
 const big = $("big");
 let bigReady = false, bigOn = false, lastConfig = null, DARKEN = .5;
 const bigQueue = [];
-big.src = "/tv?embed=overlay" + (PREVIEW ? "&preview=1" : "") + (Q.get("mode") ? "&mode=" + encodeURIComponent(Q.get("mode")) : "");
+if (!TIKTOK) big.src = "/tv?embed=overlay" + (PREVIEW ? "&preview=1" : "") + (Q.get("mode") ? "&mode=" + encodeURIComponent(Q.get("mode")) : "");
 function toBig(msg) {
   if (bigReady) big.contentWindow.postMessage(msg, location.origin);
   else bigQueue.push(msg);
@@ -587,9 +602,9 @@ addEventListener("message", e => {
 });
 function endBig() { if (bigOn) { toBig({ type: "logo" }); bigOn = false; } }
 
-Roulette.mount(slot("colmid"), { muted: PREVIEW, lite: LITE });
+if (!TIKTOK) Roulette.mount(slot("colmid"), { muted: PREVIEW, lite: LITE });
 const shorter = ev => ({ ...ev, seconds: Math.min(ev.seconds || 6, 4.5) });     // big moments cover more of a tall stream
-openSocket("overlay", ev => {
+openSocket(TIKTOK ? "tiktok_overlay" : "overlay", ev => {
   if (ev.type === "hello" || ev.type === "logo_src") {
     applyConfig(ev);
     DARKEN = (ev.overlay || {}).darken ?? .5;

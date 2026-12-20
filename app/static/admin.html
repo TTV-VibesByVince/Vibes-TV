@@ -98,7 +98,7 @@
   body.sidepv main > section { grid-column: 1; }
   body.sidepv main > #pvSection { grid-column: 2; align-self: start; position: sticky; top: 96px; }
   body.sidepv #pvSection h2 { flex-wrap: wrap; }
-  body.sidepv #pvSection .seg { margin-left: 0; flex-basis: 100%; width: max-content; max-width: 100%; overflow-x: auto; }
+  body.sidepv #pvSection .seg { margin-left: 0; width: max-content; max-width: 100%; flex-wrap: wrap; }
   .tabbar { display: none; }
   .logo { width: 30px; height: 30px; margin-right: -4px; flex: none; }
   .brand { font-family: "Bungee", sans-serif; font-size: 22px; letter-spacing: .04em; background: linear-gradient(90deg, #ff2a6d, var(--accent), #05d9e8); -webkit-background-clip: text; background-clip: text; color: transparent; }
@@ -366,7 +366,7 @@
       <button onclick="rlDo('reroll')">Reroll</button><button class="danger" onclick="rlDo('cancel')">Cancel round</button><a href="#roulette" style="margin-left:auto">Roulette page</a></div>
   </section>
   <section data-tab="home alerts overlay tiktok credits brb vibesmas roulette" id="pvSection">
-    <h2>Live preview <span class="seg" id="pvSeg"><button class="on" data-pv="tv">TV</button><button data-pv="overlay">Stream overlay</button><button data-pv="tiktok">TikTok</button><button data-pv="credits">Credits</button><button data-pv="brb">BRB</button></span></h2>
+    <h2>Live preview <span class="seg" id="pvSeg"><button class="on" data-pv="tv">TV</button><button data-pv="overlay">Stream overlay</button><button data-pv="ttov">TikTok overlay</button><button data-pv="tiktok">TikTok widgets</button><button data-pv="credits">Credits</button><button data-pv="brb">BRB</button></span></h2>
     <p class="hint" id="pvHint">What the TV shows right now. Test buttons play on every connected TV.</p>
     <div class="preview" id="pv"><iframe id="pvframe" src="/tv?preview=1" title="TV preview"></iframe><div class="pvtt" id="pvTop"><span>TikTok's name bar</span></div><div class="pvtt" id="pvBottom"><span>TikTok's chat and buttons</span></div></div>
     <label class="switch" id="pvTallRow" hidden><span>Vertical<br><span class="hint">A 1080 x 1920 canvas, like a TikTok scene. The striped parts are kept clear.</span></span><input type="checkbox" id="pvTall"></label>
@@ -623,6 +623,23 @@
       <button onclick="testTikTok('follow')">Follow</button><button onclick="testTikTok('sub')">Subscription</button>
       <button onclick="testTikTok('gift', 'small')">Small gift</button><button onclick="testTikTok('gift', 'big')">Big gift</button></div>
   </section>
+  <section class="wide" data-tab="tiktok">
+    <h2>TikTok overlay <span class="chip" id="toChip"><i></i><span>Not open</span></span></h2>
+    <p class="hint">Everything that's only for your TikTok LIVE plays here: welcomes, streaks, shares, watch time, goals, like moments and gift effects.
+      It has its own address, so none of it shows on your <a href="#overlay">stream overlay</a>. Made for a vertical canvas.</p>
+    <label class="f"><span>Address</span><div class="row"><input type="text" class="mono" id="toUrl" readonly><button onclick="copy($('toUrl').value)">Copy</button><a class="btn" id="toOpen" target="_blank">Open</a></div></label>
+    <ul class="tips">
+      <li>Add it as a <b>Browser</b> source in your TikTok scene, <b>Width 1080</b> and <b>Height 1920</b>, covering the whole canvas. Another size works too: the cards scale to fit it.</li>
+      <li>Want the sound of like moment and gift videos on stream? In OBS, tick <b>Control audio via OBS</b>.</li>
+      <li>Follow, sub and gift alerts and the voice stay on the <a href="#overlay">stream overlay</a>.</li>
+    </ul>
+    <div class="grid2" style="grid-template-columns:repeat(auto-fill, minmax(220px, 1fr))">
+      <label class="f"><span>Card size <b id="toSizeOut"></b></span><input type="range" data-k="tiktok_overlay_scale" min="0.5" max="2" step="0.05"></label>
+      <label class="f"><span>Room at the top <b id="toTopOut"></b> <span class="hint">(TikTok's name bar)</span></span><input type="range" data-k="tiktok_overlay_top" min="0" max="30" step="1"></label>
+      <label class="f"><span>Room at the bottom <b id="toBotOut"></b> <span class="hint">(TikTok's chat and buttons)</span></span><input type="range" data-k="tiktok_overlay_bottom" min="0" max="50" step="1"></label>
+    </div>
+  </section>
+
   <section data-tab="tiktok">
     <h2>TikTok widgets for OBS</h2>
     <p class="hint">Four see-through widgets with profile pictures, each its own Browser Source. They update live while you're on TikTok LIVE
@@ -655,7 +672,7 @@
 
   <section data-tab="tiktok">
     <h2>Like moments <span class="chip" id="lmChip"><i></i><span>Off</span></span></h2>
-    <p class="hint">When one TikTok viewer reaches so many likes in a live, a video plays over your stream overlay with their picture and name. Once per viewer per live.</p>
+    <p class="hint">When one TikTok viewer reaches so many likes in a live, a video plays on your TikTok overlay with their picture and name. Once per viewer per live.</p>
     <label class="switch"><span>Play like moments</span><input type="checkbox" data-k="tiktok_like_moment_on"></label>
     <div class="grid2">
       <label class="f"><span>Likes from one viewer <span class="hint">(10 or more)</span></span><input type="number" data-k="tiktok_like_moment_at" min="10" step="10"></label>
@@ -672,12 +689,12 @@
     </div>
     <p class="hint" style="margin-top:6px">Set it to the moment something happens in your video, like a balloon popping, so their name comes in with it.</p>
     <label class="f"><span>Video volume <b id="lmVolOut"></b></span><input type="range" data-k="tiktok_like_moment_volume" min="0" max="1" step="0.05" oninput="$('lmVolOut').textContent = Math.round(this.value * 100) + '%'"></label>
-    <div class="row" style="margin-top:12px"><button onclick="testLikeMoment()">Test it</button><span class="hint" id="lmRes">Save first. Plays on the stream overlay.</span></div>
+    <div class="row" style="margin-top:12px"><button onclick="testLikeMoment()">Test it</button><span class="hint" id="lmRes">Save first. Plays on the TikTok overlay.</span></div>
   </section>
 
   <section class="wide" data-tab="tiktok">
     <h2>Gift effects <span class="chip" id="gfxChip"><i></i><span>Off</span></span></h2>
-    <p class="hint">What each TikTok gift sets off on your stream overlay, on top of its alert. A combo (Rose ×50) plays once, by its total coins. Favourites give one gift its own effect.</p>
+    <p class="hint">What each TikTok gift sets off on your TikTok overlay, on top of its alert. A combo (Rose ×50) plays once, by its total coins. Favourites give one gift its own effect.</p>
     <label class="switch"><span>Play gift effects</span><input type="checkbox" data-k="tiktok_gift_fx_on"></label>
     <div class="grid2">
       <label class="f"><span>Where videos play</span><select data-k="tiktok_gift_fx_place"><option value="left">Left</option><option value="center">Middle</option><option value="right">Right</option></select></label>
@@ -691,18 +708,18 @@
     <datalist id="gfxGiftNames"></datalist>
     <div class="row" style="margin-top:8px"><button onclick="gfxAddFav()">Add a favourite</button><span class="hint" id="gfxRes">Save first, then test. Tests play even with the switch off.</span></div>
     <h3 style="margin:18px 0 6px">Combo counter</h3>
-    <p class="hint">While someone taps the same gift again and again, a counter on the overlay shows them, the gift and ×37 going up. When the combo ends it lights up gold and the gift's effect plays.</p>
+    <p class="hint">While someone taps the same gift again and again, a counter on the TikTok overlay shows them, the gift and ×37 going up. When the combo ends it lights up gold and the gift's effect plays.</p>
     <div class="grid2">
       <label class="switch"><span>Show the combo counter</span><input type="checkbox" data-k="tiktok_gift_streak_on"></label>
       <label class="f"><span>Side</span><select data-k="tiktok_gift_streak_place"><option value="left">Left</option><option value="right">Right</option></select></label>
     </div>
-    <div class="row" style="margin-top:8px"><button onclick="gfxTestStreak()">Test a combo</button><span class="hint" id="gfxStreakRes">Plays a Rose ×25 on the overlay.</span></div>
+    <div class="row" style="margin-top:8px"><button onclick="gfxTestStreak()">Test a combo</button><span class="hint" id="gfxStreakRes">Plays a Rose ×25 on the TikTok overlay.</span></div>
     <input type="file" id="gfxFile" accept="video/mp4,video/webm,video/quicktime,.mov,.m4v" hidden>
   </section>
 
   <section class="wide" data-tab="tiktok">
     <h2>Goals <span class="chip" id="goChip"><i></i><span>Off</span></span></h2>
-    <p class="hint">Likes and shares for the whole live. When a goal is reached it shows on your stream overlay and sets off what you picked, then the bar moves on to the next goal.
+    <p class="hint">Likes and shares for the whole live. When a goal is reached it shows on your TikTok overlay and sets off what you picked, then the bar moves on to the next goal.
       The bars are on the <b>Like counter</b> widget. They start over with each live.</p>
     <h3 style="margin:14px 0 6px">Likes</h3>
     <div id="goLikes" class="gfx"></div>
@@ -717,7 +734,7 @@
 
   <section class="wide" data-tab="tiktok">
     <h2>Welcomes, streaks and shares <span class="chip" id="vwChip"><i></i><span>Off</span></span></h2>
-    <p class="hint">Cards on your stream overlay for the people on your TikTok LIVE. Big ones play in the middle, one after another. Small ones play in a corner.</p>
+    <p class="hint">Cards on your <b>TikTok overlay</b> (its address is above) for the people on your TikTok LIVE. Big ones play in the middle, one after another. Small ones play near the top, or above TikTok's chat.</p>
     <label class="switch"><span>Welcome first-timers<br><span class="hint">Big card, the first time ever someone chats: "Welcome! First time here!"</span></span><input type="checkbox" data-k="tiktok_welcome_new"></label>
     <label class="switch"><span>Welcome back regulars<br><span class="hint">Small card when they come in, once per live.</span></span><input type="checkbox" data-k="tiktok_welcome_back"></label>
     <label class="switch"><span>Welcome back people who've been away<br><span class="hint">Big card when they come in.</span></span><input type="checkbox" data-k="tiktok_welcome_away"></label>
@@ -729,11 +746,10 @@
       <label class="f"><span>Away means <span class="hint">(days)</span></span><input type="number" data-k="tiktok_welcome_days" min="1" max="365" step="1"></label>
       <label class="f"><span>Learn your regulars first <span class="hint">(lives, 0 = don't wait)</span></span><input type="number" data-k="tiktok_welcome_learn" min="0" max="20" step="1"></label>
       <label class="f"><span>Where small cards show</span><select data-k="tiktok_cards_place">
-        <option value="top-left">Top left</option><option value="top-right">Top right</option>
-        <option value="bottom-left">Bottom left</option><option value="bottom-right">Bottom right</option><option value="bottom-center">Bottom centre</option></select></label>
+        <option value="top">Near the top</option><option value="bottom">Above TikTok's chat</option></select></label>
     </div>
     <p class="hint" id="vwLearn" style="margin-top:8px"></p>
-    <div class="row" style="margin-top:10px"><span class="hint" style="flex:none">Test on the overlay:</span>
+    <div class="row" style="margin-top:10px"><span class="hint" style="flex:none">Test on the TikTok overlay:</span>
       <button onclick="testCard('new')">First-timer</button><button onclick="testCard('back')">Regular</button><button onclick="testCard('away')">Been away</button>
       <button onclick="testCard('streak')">Streak</button><button onclick="testCard('share_card')">Share</button></div>
     <div class="result" id="vwRes"></div>
@@ -748,7 +764,7 @@
       <label class="f"><span>Command</span><input type="text" class="mono" data-k="tiktok_watch_command" maxlength="31" autocomplete="off" spellcheck="false"></label>
       <label class="f"><span>Hours needed to play with you <span class="hint">(0 = don't show)</span></span><input type="number" data-k="tiktok_watch_hours" min="0" max="1000" step="0.5"></label>
     </div>
-    <div class="row" style="margin-top:12px"><button onclick="testCard('watch')">Test it</button><span class="hint" id="wtRes">Plays on the stream overlay.</span></div>
+    <div class="row" style="margin-top:12px"><button onclick="testCard('watch')">Test it</button><span class="hint" id="wtRes">Plays on the TikTok overlay.</span></div>
     <h3 style="margin:18px 0 6px">Your viewers</h3>
     <p class="hint">Who has watched the most. If someone watched for hours before this was counting, type their hours here and press Set.</p>
     <div class="row"><input type="text" id="wtFind" placeholder="Find someone by name" autocomplete="off" spellcheck="false" style="flex:1;min-width:180px"></div>
@@ -1333,6 +1349,9 @@ function renderStatus() {
   $("ver").textContent = "v" + state.version;
   renderHome();
   if (st.last_lights) $("lightRes").textContent = st.last_lights;
+  const to = st.tiktok_overlays || [];
+  $("toChip").className = "chip " + (to.length ? "ok" : "");
+  $("toChip").lastChild.textContent = to.length ? "Open" + (to.some(Boolean) ? " at " + [...new Set(to.filter(Boolean))].join(", ").replace(/x/g, " x ") : "") : "Not open";
   const wn = st.widgets_connected || 0, cn = st.credits_connected || 0;
   $("wChip").className = "chip " + (wn ? "ok" : ""); $("wChip").lastChild.textContent = wn === 1 ? "1 open" : `${wn} open`;
   $("crChip").className = "chip " + (cn ? "ok" : ""); $("crChip").lastChild.textContent = cn === 1 ? "1 open" : `${cn} open`;
@@ -1733,17 +1752,19 @@ new ResizeObserver(() => { frame.style.transform = `scale(${pv.clientWidth / (pv
 const PV_HINT = {
   tv: "What the TV shows right now. Test alerts go where \"Send tests to\" says.",
   overlay: "The stream overlay, over a stand-in game scene so you can see what's see-through. Test alerts go where \"Send tests to\" says.",
+  ttov: "The TikTok overlay on a vertical canvas. The striped parts are kept clear. The test buttons on this page play here too.",
   tiktok: "The combined TikTok widget, over a stand-in game scene.",
   credits: "The end credits. They restart when you change a setting.",
   brb: "The Be right back screen: what's on it now, or a sample of each game.",
 };
-const PV_SRC = { tv: "/tv?", overlay: "/overlay?", tiktok: "/tiktok/combined?count=3&scale=1.5&", credits: "/credits?", brb: "/brb?" };
+const PV_SRC = { tv: "/tv?", overlay: "/overlay?", ttov: "/tiktok/overlay?", tiktok: "/tiktok/combined?count=3&scale=1.5&", credits: "/credits?", brb: "/brb?" };
 let pvNow = "tv";
 function showPreview(which) {
   pvNow = which;
   $("pvSeg").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.pv === which));
-  pv.classList.toggle("ov", which === "overlay" || which === "tiktok");
-  pv.classList.toggle("tall", which === "overlay" && $("pvTall").checked);
+  pv.classList.toggle("ov", which === "overlay" || which === "ttov" || which === "tiktok");
+  pv.classList.toggle("tall", which === "ttov" || (which === "overlay" && $("pvTall").checked));
+  tallZones();
   frame.title = which + " preview";
   $("pvTallRow").hidden = which !== "overlay";
   const sample = (which === "tiktok" || which === "credits") && $("pvSample").checked ? "&sample=1" : "";
@@ -1758,14 +1779,17 @@ function showPreview(which) {
 $("pvSeg").querySelectorAll("button").forEach(b => b.onclick = () => showPreview(b.dataset.pv));
 $("pvTall").addEventListener("change", () => showPreview(pvNow));
 function tallZones() {                            // the striped parts of the vertical preview follow the sliders
-  for (const [key, strip, out] of [["overlay_tall_top", "pvTop", "ovTopOut"], ["overlay_tall_bottom", "pvBottom", "ovBotOut"]]) {
+  for (const [key, strip, out, on] of [["overlay_tall_top", "pvTop", "ovTopOut", "overlay"], ["overlay_tall_bottom", "pvBottom", "ovBotOut", "overlay"],
+    ["tiktok_overlay_top", "pvTop", "toTopOut", "ttov"], ["tiktok_overlay_bottom", "pvBottom", "toBotOut", "ttov"]]) {
     const v = document.querySelector(`[data-k="${key}"]`).value;
+    $(out).textContent = Math.round(v) + "%";
+    if (on !== pvNow) continue;
     $(strip).style.height = v + "%";
     $(strip).style.visibility = v > 2 ? "" : "hidden";
-    $(out).textContent = Math.round(v) + "%";
   }
+  $("toSizeOut").textContent = Math.round(document.querySelector('[data-k="tiktok_overlay_scale"]').value * 100) + "%";
 }
-document.querySelectorAll('[data-k^="overlay_tall_"]').forEach(el => el.addEventListener("input", tallZones));
+document.querySelectorAll('[data-k^="overlay_tall_"], [data-k^="tiktok_overlay_"]').forEach(el => el.addEventListener("input", tallZones));
 $("pvSample").addEventListener("change", () => showPreview(pvNow));
 $("pvBrb").addEventListener("change", () => showPreview("brb"));
 for (const [sel, file] of [["vxVideo", "vxFile"], ["vxOvVideo", "vxOvFile"], ["lmVideo", "lmFile"]]) {
@@ -1860,7 +1884,7 @@ const PAGES = {
 };
 const PAGE_ALIAS = { setup: "twitch" };       // old links (#setup was Twitch, lights and backup)
 const SIDE_PREVIEW = ["tiktok", "credits", "brb", "vibesmas", "roulette"];
-const PAGE_PREVIEW = { home: "tv", alerts: "tv", overlay: "overlay", tiktok: "tiktok", credits: "credits", brb: "brb", vibesmas: "tv", roulette: "overlay" };
+const PAGE_PREVIEW = { home: "tv", alerts: "tv", overlay: "overlay", tiktok: "ttov", credits: "credits", brb: "brb", vibesmas: "tv", roulette: "overlay" };
 let page = "";
 function showPage(name, opts = {}) {
   name = PAGE_ALIAS[name] || name;
@@ -2317,6 +2341,8 @@ async function resetTikTok() {
 }
 $("ovUrl").value = location.origin + "/overlay";
 $("ovOpen").href = "/overlay";
+$("toUrl").value = location.origin + "/tiktok/overlay";
+$("toOpen").href = "/tiktok/overlay";
 
 load();
 setInterval(() => refresh(false), 3000);
