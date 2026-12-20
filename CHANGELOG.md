@@ -4,6 +4,12 @@ What changed in each version of Vibe TV. The version is shown at the top of
 the settings page. MixItUp URLs that worked in an earlier version keep
 working in later ones.
 
+## 3.4 (2026-12-20)
+
+- **TikTok cards change color.** Welcomes, streaks, shares, watch time and goals
+  each come in a different one of eight colors, never the same twice in a row.
+  Switch it off under TikTok LIVE > TikTok overlay to keep one color per kind.
+
 ## 3.3 (2026-12-19)
 
 - **TikTok has its own overlay address: `/tiktok/overlay`.** Welcomes, streaks,

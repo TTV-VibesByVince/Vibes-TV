@@ -62,7 +62,7 @@ from viewers import Viewers, duration, key_of
 from twitch_live import TwitchLive
 from tts import VOICE_RE, Speaker
 
-VERSION = "3.3"
+VERSION = "3.4"
 
 BASE = Path(__file__).parent
 STATIC = BASE / "static"
@@ -238,6 +238,7 @@ SCHEMA = {
     "tiktok_goal_volume":   (float, 0.6),         # a goal's video
     "tiktok_share_on":      (bool,  False),       # a card when someone shares the live
     "tiktok_cards_place":   (str,   "bottom"),    # the small cards: shares, welcome back, streaks, watch time
+    "tiktok_cards_colors":  (bool,  True),        # a different colour for each card (off: one per kind)
     "tiktok_overlay_scale": (float, 1.0),         # /tiktok/overlay, the TikTok cards' own page
     "tiktok_overlay_top":   (float, 10.0),        # % kept clear at the top (TikTok's name bar)
     "tiktok_overlay_bottom": (float, 30.0),       # ... and at the bottom (TikTok's chat and buttons)
@@ -2085,13 +2086,31 @@ CARDS = {"queue": collections.deque(), "task": None, "watch": {}}
 TT_TESTER = {"user": "tiktok_tester", "display": "TikTok Tester", "avatar": ""}
 
 
+# bright enough to read on a dark card, and easy to tell apart
+CARD_COLORS = ["#25f4ee", "#ff5c8a", "#ffc34d", "#b483ff", "#3ddc84", "#ff8a3d", "#5aa9ff", "#ff6bf0"]
+COLOR_BAG = {"left": [], "last": ""}
+
+
+def card_color():
+    """The next card's colour: all of them in a shuffled order, then again, never the same twice in a row."""
+    if not S["tiktok_cards_colors"]:
+        return {}
+    if not COLOR_BAG["left"]:
+        bag = random.sample(CARD_COLORS, len(CARD_COLORS))
+        if bag[-1] == COLOR_BAG["last"]:
+            bag.reverse()
+        COLOR_BAG["left"] = bag
+    COLOR_BAG["last"] = COLOR_BAG["left"].pop()
+    return {"color": COLOR_BAG["last"]}
+
+
 def small_card(card, person, title, line, extra=None, first=False):
     """A small card on the TikTok overlay, one at a time. first: someone asked for it. Returns why not, or None."""
     q = CARDS["queue"]
     if card in ("back", "share") and len(q) >= CARDS_MAX:
         return "too many waiting"
     msg = {"type": "viewer_card", "card": card, "place": S["tiktok_cards_place"], "seconds": CARD_SECONDS[card],
-           "person": {"name": person.get("name") or "Someone", "avatar": person.get("avatar") or ""}, "title": title, "line": line, **(extra or {})}
+           "person": {"name": person.get("name") or "Someone", "avatar": person.get("avatar") or ""}, "title": title, "line": line, **card_color(), **(extra or {})}
     if first:
         q.insert(next((i for i, m in enumerate(q) if m["card"] != card), len(q)), msg)
     else:
@@ -2113,7 +2132,7 @@ def big_card(card, person, title, line):
     """A big welcome in the middle. They queue, and go a little quicker when many wait."""
     waiting = sum(1 for m in MOMENTS["queue"] if m["welcome"])
     secs = 6.0 if waiting < 4 else 4.0
-    return queue_moment({"type": "viewer_welcome", "card": card, "seconds": secs, "title": title, "line": line,
+    return queue_moment({"type": "viewer_welcome", **card_color(), "card": card, "seconds": secs, "title": title, "line": line,
                          "person": {"name": person.get("name") or "Someone", "avatar": person.get("avatar") or ""}}, [TIKTOK_OVERLAY], secs, welcome=True)
 
 
@@ -2284,7 +2303,7 @@ def goal_reached(kind, g):
     """Show it, then set off what it unlocks. Returns what that was, or why not."""
     steps = (S["tiktok_goals"] or {}).get(kind) or []
     after = next((s for s in steps if s["at"] > g["at"]), None)
-    queue_moment({"type": "goal", "kind": kind, "at": g["at"], "text": g["text"], "seconds": 6.0, "confetti": g["do"] != "none",
+    queue_moment({"type": "goal", **card_color(), "kind": kind, "at": g["at"], "text": g["text"], "seconds": 6.0, "confetti": g["do"] != "none",
                   "next": {"at": after["at"], "text": after["text"]} if after else None}, [TIKTOK_OVERLAY], 4.0 if g["do"] == "video" else 6.0)
     log.info("tiktok: goal of %d %s reached (%s)", g["at"], kind, g["do"])
     if g["do"] == "lights":

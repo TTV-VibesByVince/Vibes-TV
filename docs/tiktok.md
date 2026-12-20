@@ -209,6 +209,9 @@ switch, and they all play on the [TikTok overlay](#the-tiktok-overlay):
 | **Ann shared the LIVE!** | A share, with the share goal if you have one | Small |
 
 - **Small cards** show just above TikTok's chat, or near the top (you pick).
+- **A different color each time.** Eight of them, never the same twice in a row.
+  Goals and `!watchtime` too. Switch it off under **TikTok overlay** to give each
+  kind of card its own color.
 - Several at once **queue up**. Gifts and goals go ahead of waiting welcomes.
 - **It learns first.** For the first 3 lives nobody is called new, so your
   regulars aren't greeted as strangers. If you record
