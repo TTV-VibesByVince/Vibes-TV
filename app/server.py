@@ -58,10 +58,11 @@ import roulette as rl_game
 from tiktok import TikTokWatcher
 from session import SECTIONS as CREDIT_SECTIONS, Session
 from tiktok_stats import TikTokStats
+from viewers import Viewers, duration, key_of
 from twitch_live import TwitchLive
 from tts import VOICE_RE, Speaker
 
-VERSION = "3.0.1"
+VERSION = "3.1"
 
 BASE = Path(__file__).parent
 STATIC = BASE / "static"
@@ -83,6 +84,13 @@ HEX_RE = re.compile(r"^[0-9a-fA-F]{6}$")
 VIDEO_EXT = {".mp4", ".webm", ".mov", ".m4v"}
 LIKE_PLACES = ("left", "center", "right")
 LIKE_QUEUE_MAX = 5           # like moments waiting their turn; more than that at once are skipped
+CARDS_MAX = 12              # small cards waiting (welcome backs and shares beyond this are skipped)
+WELCOMES_MAX = 60           # big welcomes waiting
+CARD_SECONDS = {"back": 4.0, "share": 4.0, "streak": 5.0, "watch": 7.0}
+WATCH_AGAIN = 20            # seconds before the same person's !watchtime answers again
+LOYAL = (3, 5, 10, 15, 25, 50, 75, 100)     # lives in a row that get a card, then every 50
+GOALS_MAX = 12
+GOAL_DOES = ("none", "confetti", "lights", "video", "roulette", "command")
 LIKE_FADE = 0.7            # seconds the like card takes to fade out
 LIKE_GAP = 0.6               # seconds between two moments (like moments, gift videos)
 GIFT_TIERS = (("small", 1), ("medium", 100), ("big", 1000), ("legendary", 10000))     # by the combo's total coins
@@ -93,6 +101,7 @@ GIFT_FAVS_MAX = 40
 GIFT_VIDEOS_MAX = 30        # gift videos waiting (never skipped below this: someone paid for them)
 GIFT_LIGHTS_GAP = 4.0       # seconds: the lights don't flicker through a flood of gifts
 GIFT_LIGHTS_SECONDS = 3.0
+GOAL_LIGHTS_SECONDS = 1.4
 STREAK_GAP = 0.15           # seconds: a fast combo updates the counter at most this often
 STREAKS = {}                # (user, gift) -> when its counter last went out
 GIFTS_SEEN_MAX = 400
@@ -221,6 +230,22 @@ SCHEMA = {
     "tiktok_gift_fx_volume": (float, 0.6),
     "tiktok_gift_fx_place": (str,   "center"),    # where videos play: left | center | right
     "tiktok_gift_streak_on": (bool, True),        # a live ×count while someone's tapping a combo
+    # goals, shares, welcomes, loyalty streaks and !watchtime (3.1)
+    "tiktok_goals":         (dict,  {}),          # {"likes": [{"at", "do", "text", "video", "key", "prize", "command"}], "shares": [...]}
+    "tiktok_goal_volume":   (float, 0.6),         # a goal's video
+    "tiktok_share_on":      (bool,  False),       # a card when someone shares the live
+    "tiktok_cards_place":   (str,   "bottom-right"),   # the small cards: shares, welcome back, streaks, watch time
+    "tiktok_welcome_new":   (bool,  False),       # a big card the first time ever someone chats
+    "tiktok_welcome_back":  (bool,  False),       # a small one when a regular comes in
+    "tiktok_welcome_away":  (bool,  False),       # a big one for someone who's been away
+    "tiktok_welcome_lives": (float, 3.0),         # a regular: came to at least this many lives before
+    "tiktok_welcome_days":  (float, 30.0),        # been away: at least this many days
+    "tiktok_welcome_learn": (float, 3.0),         # lives it learns from before anyone's called new
+    "tiktok_streaks_on":    (bool,  False),       # a card at 3, 5, 10, 25... lives in a row
+    "tiktok_streak_grace":  (bool,  True),        # one missed live is forgiven
+    "tiktok_watch_on":      (bool,  False),       # !watchtime
+    "tiktok_watch_command": (str,   "!watchtime"),
+    "tiktok_watch_hours":   (float, 0.0),         # hours needed to play with you, shown on the card (0 = not shown)
     "tiktok_gift_streak_place": (str, "left"),    # left | right: the side the counters stack on
     # End credits (/credits)
     "credits_title":        (str,   "Thanks for watching!"),
@@ -297,6 +322,8 @@ LIMITS = {"card_seconds": (2, 60), "raid_seconds": (4, 60),
           "tts_rate": (-50, 100), "tts_volume": (0, 1), "tts_max_chars": (20, 300), "tts_cooldown": (0, 600),
           "tiktok_widget_count": (1, 10), "tiktok_widget_scale": (0.5, 2), "tiktok_widget_opacity": (0.2, 1),
           "tiktok_like_goal": (0, 1000000000), "credits_speed": (0.3, 3),
+          "tiktok_goal_volume": (0, 1), "tiktok_welcome_lives": (1, 50), "tiktok_welcome_days": (1, 365), "tiktok_welcome_learn": (0, 20),
+          "tiktok_watch_hours": (0, 1000),
           "tiktok_like_moment_at": (10, 1000000), "tiktok_like_moment_volume": (0, 1),
           "tiktok_like_moment_reveal": (0, 60), "tiktok_like_moment_hold": (0, 15), "tiktok_gift_fx_volume": (0, 1),
           "brb_minutes": (1, 120), "brb_paint_minutes": (1, 10), "brb_arcade_minutes": (1, 10), "brb_poll_seconds": (15, 60), "brb_recap_seconds": (10, 300),
@@ -487,6 +514,8 @@ def _check_dict(key, val):
             if k in mixitup.KINDS and v and not (isinstance(v, str) and mixitup.ID_RE.match(v)):
                 return None, f"tiktok_commands.{k}: a MixItUp command id"
         return {k: v for k, v in val.items() if k in mixitup.KINDS and v}, None
+    if key == "tiktok_goals":
+        return clean_goals(val)
     if key == "tiktok_gift_fx":
         return clean_gift_fx(val)
     if key == "brb_games":
@@ -582,8 +611,8 @@ class Settings:
             if key == "tv_mode" and val not in ("auto", "full", "lite"):
                 errors.append("tv_mode: auto, full or lite")
                 continue
-            if key == "overlay_position" and val not in OVERLAY_POSITIONS:
-                errors.append("overlay_position: " + ", ".join(OVERLAY_POSITIONS))
+            if key in ("overlay_position", "tiktok_cards_place") and val not in OVERLAY_POSITIONS:
+                errors.append(f"{key}: " + ", ".join(OVERLAY_POSITIONS))
                 continue
             if key == "theme" and val not in THEMES:
                 errors.append("theme: unknown theme")
@@ -658,7 +687,7 @@ class Settings:
             if (key == "tiktok_cmds_name" and len(val) > 40) or (key == "tiktok_cmds_lines" and len(val) > 1000):
                 errors.append(f"{key}: too long")
                 continue
-            if key in ("roulette_start", "roulette_join") and not re.fullmatch(r"![a-z0-9_]{1,30}", val.lower()):
+            if key in ("roulette_start", "roulette_join", "tiktok_watch_command") and not re.fullmatch(r"![a-z0-9_]{1,30}", val.lower()):
                 errors.append(f"{key}: a word starting with !, like !join")
                 continue
             if key == "roulette_command" and val and not mixitup.ID_RE.match(val):
@@ -1492,6 +1521,11 @@ async def tts_play(msg, override=None):
 speaker = Speaker(S, lambda msg, override: tts_play(msg, override), CACHE / "tts")
 session = Session(CONFIG / "session.json")
 tiktok_stats = TikTokStats(CONFIG / "tiktok_stats.json")
+crowd = Viewers(CONFIG / "tiktok_viewers.db")
+
+
+def stats_message(n=10):
+    return {"type": "tiktok_stats", **tiktok_stats.snapshot(n), "goals": goals_now()}
 
 
 def later_push(key, make):
@@ -1708,7 +1742,8 @@ def hook_up():
     """Push changes to the open credits and TikTok widget pages."""
     session.on_change = lambda: later_push("credits", lambda: {"type": "credits_data", "data": session.snapshot()})
     session.ignored = lambda: credits_ignored(S["credits_ignore"])
-    tiktok_stats.on_change = lambda: later_push("tiktok", lambda: {"type": "tiktok_stats", **tiktok_stats.snapshot()})
+    tiktok_stats.on_change = lambda: later_push("tiktok", stats_message)
+    tiktok_stats.on_count = lambda *a: check_goals(*a)
     brb.on_change = brb_changed
     brb.on_painting = session.painting
     brb.name = brb_name
@@ -1724,7 +1759,8 @@ tiktok = TikTokWatcher(S, lambda ev: tv.dispatch(ev, limit=True),
                        record=lambda *a, **k: rec.record("tiktok", *a, **k),
                        liked=lambda who, before, after: liked(who, before, after),
                        gifted=lambda *a: gifted(*a),
-                       streak=lambda *a, **k: gift_streak(*a, **k))
+                       streak=lambda *a, **k: gift_streak(*a, **k),
+                       seen=lambda *a: viewer_seen(*a), shared=lambda who: shared_live(who))
 mixit.on_run = lambda kind: rec.record("command_ran", kind)
 
 
@@ -1933,7 +1969,10 @@ async def roulette_avatar(who, key):
 
 
 def tiktok_chat(who, text):
-    """TikTok LIVE chat: the roulette, the BRB games, then text to speech."""
+    """TikTok LIVE chat: !watchtime, the roulette, the BRB games, then text to speech."""
+    if S["tiktok_watch_on"] and text.strip().lower().split(" ")[0] == S["tiktok_watch_command"].lower():
+        watch_time(who)
+        return None
     if S["roulette_on"] and text.strip().startswith("!"):
         try:
             asyncio.get_running_loop().create_task(roulette_chat("tiktok", {"user": who, "text": text, "mod": False}))
@@ -1991,13 +2030,16 @@ def like_moment(person, test=False):
     return queue_moment(msg, ["overlay"], seconds, skippable=True)
 
 
-def queue_moment(msg, screens, seconds, skippable=False):
-    """Videos take turns (they'd cover each other). Returns why not, or None."""
+def queue_moment(msg, screens, seconds, skippable=False, welcome=False):
+    """Videos and big cards take turns (they'd cover each other). Big welcomes wait behind
+    everything else: a flood of new people never holds up a gift. Returns why not, or None."""
     q = MOMENTS["queue"]
-    if not skippable and sum(1 for m in q if not m["skippable"]) >= GIFT_VIDEOS_MAX:
-        log.warning("tiktok: %d gift videos already waiting, skipping one", GIFT_VIDEOS_MAX)
+    if not skippable and sum(1 for m in q if not m["skippable"] and m["welcome"] == welcome) >= (WELCOMES_MAX if welcome else GIFT_VIDEOS_MAX):
+        log.warning("tiktok: too many %s already waiting, skipping one", "welcomes" if welcome else "gift videos")
         return "too many waiting"
-    q.append({"msg": msg, "screens": screens, "seconds": seconds, "skippable": skippable})
+    item = {"msg": msg, "screens": screens, "seconds": seconds, "skippable": skippable, "welcome": welcome}
+    at = len(q) if welcome else next((i for i, m in enumerate(q) if m["welcome"]), len(q))
+    q.insert(at, item)
     if not MOMENTS["task"] or MOMENTS["task"].done():
         MOMENTS["task"] = later(play_moments())
     return None
@@ -2011,6 +2053,246 @@ async def play_moments():
         for screen in m["screens"]:
             await tv.broadcast(m["msg"], screen)
         await asyncio.sleep(m["seconds"] + LIKE_GAP)
+
+
+# ── goals, shares, welcomes, streaks and !watchtime (3.1) ──
+CARDS = {"queue": collections.deque(), "task": None, "watch": {}}
+TT_TESTER = {"user": "tiktok_tester", "display": "TikTok Tester", "avatar": ""}
+
+
+def small_card(card, person, title, line, extra=None, first=False):
+    """A small card in its corner of the overlay, one at a time. first: someone asked for it. Returns why not, or None."""
+    q = CARDS["queue"]
+    if card in ("back", "share") and len(q) >= CARDS_MAX:
+        return "too many waiting"
+    msg = {"type": "viewer_card", "card": card, "place": S["tiktok_cards_place"], "seconds": CARD_SECONDS[card],
+           "person": {"name": person.get("name") or "Someone", "avatar": person.get("avatar") or ""}, "title": title, "line": line, **(extra or {})}
+    if first:
+        q.insert(next((i for i, m in enumerate(q) if m["card"] != card), len(q)), msg)
+    else:
+        q.append(msg)
+    if not CARDS["task"] or CARDS["task"].done():
+        CARDS["task"] = later(play_cards())
+    return None
+
+
+async def play_cards():
+    q = CARDS["queue"]
+    while q:
+        msg = q.popleft()
+        await tv.broadcast(msg, "overlay")
+        await asyncio.sleep(msg["seconds"] + LIKE_GAP)
+
+
+def big_card(card, person, title, line):
+    """A big welcome in the middle. They queue, and go a little quicker when many wait."""
+    waiting = sum(1 for m in MOMENTS["queue"] if m["welcome"])
+    secs = 6.0 if waiting < 4 else 4.0
+    return queue_moment({"type": "viewer_welcome", "card": card, "seconds": secs, "title": title, "line": line,
+                         "person": {"name": person.get("name") or "Someone", "avatar": person.get("avatar") or ""}}, ["overlay"], secs, welcome=True)
+
+
+def crowd_on():
+    """The viewer list is only kept while something uses it."""
+    return any(S[k] for k in ("tiktok_welcome_new", "tiktok_welcome_back", "tiktok_welcome_away", "tiktok_streaks_on", "tiktok_watch_on"))
+
+
+def crowd_live():
+    """Make sure the viewer list knows which live is on."""
+    room = tiktok_stats.data.get("room")
+    if tiktok.state == "live" and room:
+        crowd.learn(CONFIG / "wrapped.db")
+        crowd.went_live(room)
+
+
+def crowd_tick():
+    """Every 10 seconds."""
+    if crowd_on() and tiktok.state == "live":
+        if not crowd.live:
+            crowd_live()
+        crowd.tick(True)
+    elif crowd.db and not S["tiktok_enabled"]:
+        crowd.tick(False)
+    else:
+        crowd.commit()
+
+
+def left_wrapped(key):
+    """They typed !wrapped off: nothing is kept about them here either."""
+    return bool(rec.db) and rec.db.execute("SELECT 1 FROM people WHERE platform = 'tiktok' AND key = ? AND off = 1", (key,)).fetchone() is not None
+
+
+def viewer_seen(kind, who):
+    """Any sign of someone on the TikTok live (TikTok says who joins, never who leaves)."""
+    key = key_of(who)
+    if not crowd_on() or not key or key in (S["tiktok_username"].lower(), "tiktok_tester") or key in credits_ignored(S["credits_ignore"]):
+        return
+    if left_wrapped(key):
+        crowd.forget(key)
+        return
+    if tiktok.state == "live" and crowd_room() != str(tiktok_stats.data.get("room")):
+        crowd_live()
+    seen = crowd.seen(who, active=kind != "join", chat=kind == "chat", grace=S["tiktok_streak_grace"])
+    if seen:
+        greet(seen)
+
+
+def crowd_room():
+    if not crowd.live:
+        return None
+    row = crowd.db.execute("SELECT room FROM lives WHERE id = ?", (crowd.live,)).fetchone()
+    return row["room"] if row else None
+
+
+def loyal(n):
+    return n in LOYAL or (n > 100 and n % 50 == 0)
+
+
+def greet(v):
+    """Which card, if any, this sign of someone is worth."""
+    if v["new"]:
+        if S["tiktok_welcome_new"] and crowd.lives_before() >= int(S["tiktok_welcome_learn"]):
+            big_card("new", v, "Welcome!", "First time here!")
+        return
+    if v["arrived"] and v["before"] and S["tiktok_welcome_away"] and v["away"] >= S["tiktok_welcome_days"] * 86400:
+        big_card("away", v, "Welcome back!", "We missed you!")
+    elif v["arrived"] and S["tiktok_welcome_back"] and v["before"] >= S["tiktok_welcome_lives"] and not (v["grew"] and S["tiktok_streaks_on"] and loyal(v["streak"])):
+        small_card("back", v, f"Welcome back, {v['name']}!", f"{v['streak']} lives in a row" if v["streak"] > 1 and v["grew"] else "Good to see you")
+    if v["grew"] and S["tiktok_streaks_on"] and loyal(v["streak"]):
+        q = CARDS["queue"]                          # their "welcome back" still waiting: this one says it better
+        for m in [m for m in q if m["card"] == "back" and m["person"]["name"] == v["name"]]:
+            q.remove(m)
+        small_card("streak", v, v["name"], f"{v['streak']} lives in a row!", {"count": v["streak"]})
+
+
+def watch_card(person, watched, visits, streak):
+    """The !watchtime card. Returns its message's words."""
+    extra, need = {"visits": visits, "streak": streak}, S["tiktok_watch_hours"] * 3600
+    if need:
+        extra["need"] = {"part": round(min(1.0, watched / need), 3), "done": watched >= need,
+                         "text": "Ready to play!" if watched >= need else f"{duration(max(60, need - watched))} until you can play"}
+    line = duration(watched)
+    small_card("watch", person, person["name"], line, extra, first=True)
+    return line
+
+
+def watch_time(who):
+    """Someone typed !watchtime (their message already counted as a sign of them)."""
+    key, now = key_of(who), time.monotonic()
+    if now - CARDS["watch"].get(key, -WATCH_AGAIN) < WATCH_AGAIN:
+        return None
+    p = crowd.person(key)
+    if not p:
+        return None
+    if len(CARDS["watch"]) > 500:
+        CARDS["watch"].clear()
+    CARDS["watch"][key] = now
+    return watch_card({"name": p["name"], "avatar": p["avatar"]}, p["watched"], p["visits"], p["streak"])
+
+
+def shared_live(who):
+    """Someone shared the live: a card, and one closer to the share goal."""
+    tiktok_stats.share()
+    if S["tiktok_share_on"]:
+        share_card({"name": who.get("display") or who.get("user"), "avatar": who.get("avatar")}, tiktok_stats.data["shares"])
+
+
+def share_card(person, n):
+    goal = goals_now().get("shares")
+    extra = {"goal": {"n": min(n, goal["at"]), "at": goal["at"], "text": goal["text"]}} if goal else {}
+    return small_card("share", person, person["name"] or "Someone", "shared the LIVE!", extra)
+
+
+# goals: likes and shares, each a ladder of steps that unlock something
+def clean_goals(val):
+    if not isinstance(val, dict):
+        return None, "tiktok_goals: must be an object"
+    out = {}
+    for kind in ("likes", "shares"):
+        steps = {}
+        for g in (val.get(kind) or []) if isinstance(val.get(kind) or [], list) else []:
+            try:
+                at = int(float(g.get("at") or 0))
+            except (AttributeError, TypeError, ValueError):
+                return None, f"tiktok_goals: {kind}: each goal needs a number"
+            if at <= 0:
+                continue
+            do = str(g.get("do") or "confetti")
+            if do not in GOAL_DOES:
+                return None, f"tiktok_goals: {at:,} {kind}: must be one of " + ", ".join(GOAL_DOES)
+            video, command = str(g.get("video") or "").strip(), str(g.get("command") or "").strip()
+            if do == "video" and not media_video(video):
+                return None, f"The goal at {at:,} {kind}: pick a video from the media folder"
+            if do == "command" and not mixitup.ID_RE.match(command):
+                return None, f"The goal at {at:,} {kind}: pick a MixItUp command"
+            steps[at] = {"at": min(at, 1000000000), "do": do, "text": " ".join(str(g.get("text") or "").split())[:40],
+                         "video": video if do == "video" else "", "key": g.get("key") is not False,
+                         "prize": " ".join(str(g.get("prize") or "").split())[:60] if do == "roulette" else "",
+                         "command": command if do == "command" else ""}
+        out[kind] = [steps[at] for at in sorted(steps)][:GOALS_MAX]
+    return out, None
+
+
+def goals_now():
+    """The goal each count is going for now (the last one, done, once they're all reached)."""
+    out = {}
+    for kind, steps in (S["tiktok_goals"] or {}).items():
+        if steps:
+            n = tiktok_stats.data.get(kind, 0)
+            g = next((g for g in steps if g["at"] > n), steps[-1])
+            out[kind] = {"at": g["at"], "text": g["text"], "done": n >= g["at"]}
+    return out
+
+
+def check_goals(kind, before, after, burst):
+    """The live's likes or shares went up. Passing several at once (after a break in the connection) plays only the biggest."""
+    reached = [g for g in (S["tiktok_goals"] or {}).get(kind) or [] if before < g["at"] <= after]
+    if not before and after > burst:                # Vibe TV came in partway: what was passed before that is old news
+        reached = [g for g in reached if g["at"] > after - burst]
+    if reached:
+        tiktok_stats.changed(force_save=True)       # so a restart can't play it again
+        goal_reached(kind, reached[-1])
+
+
+def goal_reached(kind, g):
+    """Show it, then set off what it unlocks. Returns what that was, or why not."""
+    steps = (S["tiktok_goals"] or {}).get(kind) or []
+    after = next((s for s in steps if s["at"] > g["at"]), None)
+    queue_moment({"type": "goal", "kind": kind, "at": g["at"], "text": g["text"], "seconds": 6.0, "confetti": g["do"] != "none",
+                  "next": {"at": after["at"], "text": after["text"]} if after else None}, ["overlay"], 4.0 if g["do"] == "video" else 6.0)
+    log.info("tiktok: goal of %d %s reached (%s)", g["at"], kind, g["do"])
+    if g["do"] == "lights":
+        if not S["govee_color_url"]:
+            return "no lights set up"
+        later(goal_lights())
+    elif g["do"] == "video":
+        video = media_video(g["video"])
+        if not video:
+            return "its video is missing"
+        queue_moment({"type": "gift_fx", "fx": "video", "video": {**video, "volume": S["tiktok_goal_volume"]}, "key": g["key"], "place": "center"},
+                     ["overlay"], video["seconds"])
+    elif g["do"] == "roulette":
+        if not S["roulette_on"]:
+            return "the roulette is off"
+        if game.phase != "idle":
+            return "a roulette is already running"
+        game.start(g["prize"])
+    elif g["do"] == "command":
+        if not mixit.base():
+            return "MixItUp isn't set up"
+        mixit.start(g["command"], "goal", {"tiktokgoal": str(g["at"]), "tiktokgoalkind": kind, "tiktokgoaltext": g["text"]}, str(g["at"]))
+    return g["do"]
+
+
+async def goal_lights():
+    """A few seconds of colours (an alert on the TVs has the lights while it shows)."""
+    for color in ("fe2c55", "25f4ee", "ffc34d", "b483ff", "3ddc84", "fe2c55"):
+        if tv.current:
+            return
+        await tv.govee(color)
+        await asyncio.sleep(GOAL_LIGHTS_SECONDS)
+    if not tv.current:
+        await tv.govee(None)
 
 
 # gift effects
@@ -2259,6 +2541,10 @@ async def wrapped_ticker():
     due = {}
     while True:
         try:
+            crowd_tick()
+        except Exception as e:
+            log.warning("viewers: %s", e)
+        try:
             if rec.on and rec.open():
                 await wrapped_tick(time.time(), due)
         except Exception as e:
@@ -2438,7 +2724,7 @@ async def ws_handler(request):
     log.info("%s connected (%d tv, %d overlay)", who, tv.count("tv"), tv.count("overlay"))
     await ws.send_str(json.dumps({"type": "hello", "version": VERSION, "screen": screen, **screen_info()}))
     if screen == "tiktok":
-        await ws.send_str(json.dumps({"type": "tiktok_stats", **tiktok_stats.snapshot()}))
+        await ws.send_str(json.dumps(stats_message()))
     elif screen == "credits":
         await ws.send_str(json.dumps({"type": "credits_data", "data": session.snapshot()}))
     elif screen == "brb":
@@ -2819,6 +3105,8 @@ async def api_state(request):
         "size_events": SIZE_EVENTS,
         "credit_sections": CREDIT_SECTIONS,
         "brb_games": ["guess"] + BRB_GAMES,
+        "goals": {"likes": [], "shares": [], **(S["tiktok_goals"] or {})}, "goals_now": goals_now(), "goal_does": GOAL_DOES,
+        "viewers": {"on": crowd_on(), "count": crowd.count() if crowd_on() else 0, "lives": crowd.lives_before() if crowd_on() else 0},
         "gift_fx": gift_fx_settings(), "gift_tiers": [{"name": n, "from": low} for n, low in GIFT_TIERS],
         "gifts_seen": sorted(({"name": k, **v} for k, v in GIFTS_SEEN.items()), key=lambda g: (g["coins"], g["name"].lower())),
         "brb_defaults": {"brb_trivia": DEFAULT_TRIVIA, "brb_polls": DEFAULT_POLLS, "brb_typing": DEFAULT_TYPING},
@@ -2972,6 +3260,24 @@ TIKTOK_TEST_LIKERS = ["DanceQueen", "PixelPanda", "LuckyLuna", "NightOwlTV", "Su
 TIKTOK_TEST_GIFTS = {"small": ("Rose", 1, 5), "medium": ("Doughnut", 30, 4), "big": ("Lion", 29999, 1)}
 
 
+async def api_viewers(request):
+    """The viewer list: GET ?q=name. POST {key, hours} corrects someone's watch time, {key, remove: true} forgets them."""
+    if request.method == "POST":
+        try:
+            body = await request.json()
+            key = str(body["key"])
+            if body.get("remove") is True:
+                crowd.forget(key)
+                ok = True
+            else:
+                ok = crowd.set_watched(key, max(0.0, min(100000.0, float(body["hours"]))) * 3600)
+        except (ValueError, KeyError, TypeError):
+            raise web.HTTPBadRequest(text="{key, hours} or {key, remove: true}")
+        return web.json_response({"ok": ok})
+    return web.json_response({"people": [{**p, "time": duration(p["watched"])} for p in crowd.top(request.query.get("q", "")[:60])],
+                              "count": crowd.count()})
+
+
 async def api_test_tiktok(request):
     """Play a made-up TikTok alert (no TikTok connection needed):
     ?kind=follow|sub|gift|share|likes&size=small|medium|big, plus the usual &screen=.
@@ -2997,6 +3303,29 @@ async def api_test_tiktok(request):
         name = random.choice(TIKTOK_TEST_LIKERS)
         why = like_moment({"name": name, "avatar": "", "likes": int(S["tiktok_like_moment_at"])}, test=True)
         return web.json_response({"ok": not why, "result": why or f"{name} reached {int(S['tiktok_like_moment_at'])} likes"})
+    if kind in ("new", "away", "back", "streak", "watch", "share_card"):
+        p = {"name": random.choice(TIKTOK_TEST_LIKERS), "avatar": ""}
+        if kind == "new":
+            why = big_card("new", p, "Welcome!", "First time here!")
+        elif kind == "away":
+            why = big_card("away", p, "Welcome back!", "We missed you!")
+        elif kind == "back":
+            why = small_card("back", p, f"Welcome back, {p['name']}!", "4 lives in a row")
+        elif kind == "streak":
+            why = small_card("streak", p, p["name"], "5 lives in a row!", {"count": 5})
+        elif kind == "share_card":
+            why = share_card(p, tiktok_stats.data["shares"] + 1)
+        else:
+            why = None
+            watch_card(p, 4 * 3600 + 25 * 60, 12, 4)
+        return web.json_response({"ok": not why, "result": why or f"Playing on the overlay, with {p['name']}"})
+    if kind == "goal":
+        which = "shares" if request.query.get("of") == "shares" else "likes"
+        g = next((g for g in (S["tiktok_goals"] or {}).get(which) or [] if str(g["at"]) == request.query.get("at")), None)
+        if not g:
+            return web.json_response({"ok": False, "result": "Save the goal first"})
+        done = goal_reached(which, g)
+        return web.json_response({"ok": done in GOAL_DOES, "result": f"{g['at']:,} {which} reached" + ("" if done in GOAL_DOES else f", but {done}")})
     if kind == "likes":
         for name in random.sample(TIKTOK_TEST_LIKERS, 3):
             tiktok_stats.like({"user": name.lower(), "display": name, "avatar": ""}, random.randint(20, 120))
@@ -3187,6 +3516,7 @@ async def on_cleanup(app):
     await tiktok.stop()
     await twitch_live.stop()
     rec.close()
+    crowd.close()
     tiktok.config = None
     await tv.session.close()
 
@@ -3245,6 +3575,8 @@ def make_app():
     app.router.add_post("/api/test/lights", api_test_lights)
     app.router.add_post("/api/test/twitch", api_test_twitch)
     app.router.add_post("/api/test/tiktok", api_test_tiktok)
+    app.router.add_get("/api/tiktok/viewers", api_viewers)
+    app.router.add_post("/api/tiktok/viewers", api_viewers)
     app.router.add_get("/api/mixitup/commands", api_mixitup_commands)
     app.router.add_get("/api/wrapped", api_wrapped)
     app.router.add_get("/api/wrapped/download", api_wrapped_download)

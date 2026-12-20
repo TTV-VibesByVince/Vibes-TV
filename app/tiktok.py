@@ -45,9 +45,12 @@ class TikTokWatcher:
     stats: optional TikTokStats, for the like and gifter widgets.
     command(kind, who, **details): optional, called for follows, subs, gifts,
         shares and chat (it runs the MixItUp command chosen for them).
+    seen, shared: optional, see below.
     """
 
-    def __init__(self, settings, alert, chat=None, stats=None, command=None, record=None, liked=None, gifted=None, streak=None):
+    def __init__(self, settings, alert, chat=None, stats=None, command=None, record=None, liked=None, gifted=None, streak=None, seen=None, shared=None):
+        self.seen = seen                # seen(kind, who): any sign of someone, joining included (welcomes, streaks, watch time)
+        self.on_share = shared          # shared(who): someone shared the live (share moments)
         self.liked = liked
         self.streak = streak            # streak(who, name, image, coins_each, count, done=False): a combo, tap by tap
         self.gifted = gifted            # gifted(who, name, image, coins_each, count): a whole combo, once (gift effects)              # liked(who, before, after): one viewer's likes this live went from before to after
@@ -151,6 +154,16 @@ class TikTokWatcher:
                 @client.on(ShareEvent)
                 async def _share(e):
                     self.share(person(e.user))
+            except ImportError:
+                pass
+
+            try:                                    # who comes in (TikTok never says who leaves)
+                from TikTokLive.events import JoinEvent
+
+                @client.on(JoinEvent)
+                async def _join(e):
+                    if int(getattr(e, "action", 1) or 1) == 1:
+                        self.join(person(e.user))
             except ImportError:
                 pass
 
@@ -264,11 +277,27 @@ class TikTokWatcher:
         self.shared[key] = now
         self.counts["share"] += 1
         self.note("share", who)
+        if self.on_share:
+            try:
+                self.on_share(who)
+            except Exception as e:                  # a share moment must never stop the command
+                log.warning("tiktok: share moment failed: %s", e)
         return self.run_command("share", who)
+
+    def join(self, who):
+        self.tell_seen("join", who)
 
     def note(self, kind, who, **details):
         if self.record:
             self.record(kind, who, **details)
+        self.tell_seen(kind, who)
+
+    def tell_seen(self, kind, who):
+        if self.seen:
+            try:
+                self.seen(kind, who)
+            except Exception as e:                  # a welcome must never stop an alert
+                log.warning("tiktok: viewer: %s", e)
 
     def run_command(self, kind, who, **details):
         if self.command:

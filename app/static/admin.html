@@ -629,7 +629,7 @@
       <label class="f"><span>Layout</span><select data-k="tiktok_widget_layout"><option value="column">Stacked (column)</option><option value="row">Side by side (row)</option></select></label>
       <label class="f"><span>Size <span class="hint">(0.5 to 2)</span></span><input type="number" data-k="tiktok_widget_scale" min="0.5" max="2" step="0.05"></label>
       <label class="f"><span>Panel opacity <span class="hint">(0.2 to 1)</span></span><input type="number" data-k="tiktok_widget_opacity" min="0.2" max="1" step="0.05"></label>
-      <label class="f"><span>Like goal <span class="hint">(0 = no goal bar)</span></span><input type="number" data-k="tiktok_like_goal" min="0" step="1000"></label>
+      <label class="f"><span>Simple like goal <span class="hint">(0 = none. Goals, below, replace it)</span></span><input type="number" data-k="tiktok_like_goal" min="0" step="1000"></label>
     </div>
     <label class="switch"><span>Hide the widgets while I'm not live on TikTok<br><span class="hint">They fade in when you go live. The preview here always shows them.</span></span><input type="checkbox" data-k="tiktok_widget_hide_offline"></label>
     <div class="counts" id="ttCounts"></div>
@@ -683,6 +683,61 @@
     </div>
     <div class="row" style="margin-top:8px"><button onclick="gfxTestStreak()">Test a combo</button><span class="hint" id="gfxStreakRes">Plays a Rose ×25 on the overlay.</span></div>
     <input type="file" id="gfxFile" accept="video/mp4,video/webm,video/quicktime,.mov,.m4v" hidden>
+  </section>
+
+  <section class="wide" data-tab="tiktok">
+    <h2>Goals <span class="chip" id="goChip"><i></i><span>Off</span></span></h2>
+    <p class="hint">Likes and shares for the whole live. When a goal is reached it shows on your stream overlay and sets off what you picked, then the bar moves on to the next goal.
+      The bars are on the <b>Like counter</b> widget. They start over with each live.</p>
+    <h3 style="margin:14px 0 6px">Likes</h3>
+    <div id="goLikes" class="gfx"></div>
+    <div class="row" style="margin-top:8px"><button onclick="goalAdd('likes')">Add a like goal</button></div>
+    <h3 style="margin:18px 0 6px">Shares</h3>
+    <div id="goShares" class="gfx"></div>
+    <div class="row" style="margin-top:8px"><button onclick="goalAdd('shares')">Add a share goal</button></div>
+    <label class="f" style="margin-top:12px"><span>Video volume <b id="goVolOut"></b></span><input type="range" data-k="tiktok_goal_volume" min="0" max="1" step="0.05" oninput="$('goVolOut').textContent = Math.round(this.value * 100) + '%'"></label>
+    <span class="hint" id="goRes">Save first, then test. A test really starts the roulette, the lights or the command.</span>
+    <input type="file" id="goFile" accept="video/mp4,video/webm,video/quicktime,.mov,.m4v" hidden>
+  </section>
+
+  <section class="wide" data-tab="tiktok">
+    <h2>Welcomes, streaks and shares <span class="chip" id="vwChip"><i></i><span>Off</span></span></h2>
+    <p class="hint">Cards on your stream overlay for the people on your TikTok LIVE. Big ones play in the middle, one after another. Small ones play in a corner.</p>
+    <label class="switch"><span>Welcome first-timers<br><span class="hint">Big card, the first time ever someone chats: "Welcome! First time here!"</span></span><input type="checkbox" data-k="tiktok_welcome_new"></label>
+    <label class="switch"><span>Welcome back regulars<br><span class="hint">Small card when they come in, once per live.</span></span><input type="checkbox" data-k="tiktok_welcome_back"></label>
+    <label class="switch"><span>Welcome back people who've been away<br><span class="hint">Big card when they come in.</span></span><input type="checkbox" data-k="tiktok_welcome_away"></label>
+    <label class="switch"><span>Loyalty streaks<br><span class="hint">Small card at 3, 5, 10, 15, 25, 50 lives in a row and up. Chatting, liking, sharing or gifting counts as being there.</span></span><input type="checkbox" data-k="tiktok_streaks_on"></label>
+    <label class="switch"><span>Forgive one missed live<br><span class="hint">Then again after 5 more in a row. Lives under 10 minutes never break a streak.</span></span><input type="checkbox" data-k="tiktok_streak_grace"></label>
+    <label class="switch"><span>Share moments<br><span class="hint">Small card when someone shares your live, with the share goal if you have one.</span></span><input type="checkbox" data-k="tiktok_share_on"></label>
+    <div class="grid2" style="grid-template-columns:repeat(auto-fill, minmax(220px, 1fr));margin-top:12px">
+      <label class="f"><span>A regular came to <span class="hint">(lives before this one)</span></span><input type="number" data-k="tiktok_welcome_lives" min="1" max="50" step="1"></label>
+      <label class="f"><span>Away means <span class="hint">(days)</span></span><input type="number" data-k="tiktok_welcome_days" min="1" max="365" step="1"></label>
+      <label class="f"><span>Learn your regulars first <span class="hint">(lives, 0 = don't wait)</span></span><input type="number" data-k="tiktok_welcome_learn" min="0" max="20" step="1"></label>
+      <label class="f"><span>Where small cards show</span><select data-k="tiktok_cards_place">
+        <option value="top-left">Top left</option><option value="top-right">Top right</option>
+        <option value="bottom-left">Bottom left</option><option value="bottom-right">Bottom right</option><option value="bottom-center">Bottom centre</option></select></label>
+    </div>
+    <p class="hint" id="vwLearn" style="margin-top:8px"></p>
+    <div class="row" style="margin-top:10px"><span class="hint" style="flex:none">Test on the overlay:</span>
+      <button onclick="testCard('new')">First-timer</button><button onclick="testCard('back')">Regular</button><button onclick="testCard('away')">Been away</button>
+      <button onclick="testCard('streak')">Streak</button><button onclick="testCard('share_card')">Share</button></div>
+    <div class="result" id="vwRes"></div>
+  </section>
+
+  <section class="wide" data-tab="tiktok">
+    <h2>Watch time <span class="chip" id="wtChip"><i></i><span>Off</span></span></h2>
+    <p class="hint">Someone types the command in your TikTok chat, and a small card shows how long they've watched your lives. TikTok says who comes in but never who leaves,
+      so this is a careful estimate: someone who watches without ever tapping or chatting gets less than they really watched. It counts from the day you switch it on.</p>
+    <label class="switch"><span>Answer the watch time command</span><input type="checkbox" data-k="tiktok_watch_on"></label>
+    <div class="grid2">
+      <label class="f"><span>Command</span><input type="text" class="mono" data-k="tiktok_watch_command" maxlength="31" autocomplete="off" spellcheck="false"></label>
+      <label class="f"><span>Hours needed to play with you <span class="hint">(0 = don't show)</span></span><input type="number" data-k="tiktok_watch_hours" min="0" max="1000" step="0.5"></label>
+    </div>
+    <div class="row" style="margin-top:12px"><button onclick="testCard('watch')">Test it</button><span class="hint" id="wtRes">Plays on the stream overlay.</span></div>
+    <h3 style="margin:18px 0 6px">Your viewers</h3>
+    <p class="hint">Who has watched the most. If someone watched for hours before this was counting, type their hours here and press Set.</p>
+    <div class="row"><input type="text" id="wtFind" placeholder="Find someone by name" autocomplete="off" spellcheck="false" style="flex:1;min-width:180px"></div>
+    <div id="wtList" class="gfx" style="margin-top:8px"></div>
   </section>
 
 
@@ -1018,7 +1073,7 @@ async function load() {
     else el.value = s[k] ?? "";
   });
   dirty = false; DIRTY.clear(); setRes($("saveRes"), null, ""); saveBar();
-  renderStatus(); renderMedia(); renderUrls(); renderThemes(); renderSched(s.theme_schedule || []); renderEvents(); renderRoutes(); renderCredits(); renderSources(); renderReqs(); speedLabel(); renderBrb(); renderVibesmas(); renderLikeMoments(); renderGiftFx(); renderRoulette(); if (location.hash === "#wrapped") loadWrapped(); delete $("mxChat").dataset.live; renderMixItUp();
+  renderStatus(); renderMedia(); renderUrls(); renderThemes(); renderSched(s.theme_schedule || []); renderEvents(); renderRoutes(); renderCredits(); renderSources(); renderReqs(); speedLabel(); renderBrb(); renderVibesmas(); renderLikeMoments(); renderGiftFx(); renderGoals(); renderViewers(); renderRoulette(); if (location.hash === "#wrapped") loadWrapped(); delete $("mxChat").dataset.live; renderMixItUp();
   loadVoices(s.tts_voice);
   if (s.mixitup_url) loadMixItUp(false);
 }
@@ -1231,7 +1286,7 @@ function fieldName(el) {                        // what a changed control is cal
 }
 ["input", "change"].forEach(type => document.querySelector("main").addEventListener(type, e => {
   const el = e.target;
-  if (!el.matches("input, select, textarea") || el.closest("#tests, #qaMsg, .qres") || el.type === "file" || !el.closest("section")) return;
+  if (!el.matches("input, select, textarea") || el.closest("#tests, #qaMsg, .qres, .viewer") || el.type === "file" || !el.closest("section")) return;
   if (!el.dataset.k && !el.closest(".gfxrow, .ev, .rrow, .csec, #sched, .ccrow, .checks")) return;     // a box that isn't a setting (a prize, a test name)
   setTimeout(() => { if (dirty) { const n = fieldName(el); if (n) DIRTY.add(n); saveBar(); } });
 }, true));
@@ -1347,7 +1402,7 @@ function collect() {
   document.querySelectorAll("[data-k]").forEach(el => {
     out[el.dataset.k] = el.type === "checkbox" ? el.checked : el.value;
   });
-  return { ...out, ...collectEvents(), theme_schedule: collectSched(), routes: collectRoutes(), overlay_sizes: collectSizes(), credits_sections: collectCredits(), credits_effects: collectEffects(), alert_sources: collectSources(), brb_games: collectBrbGames(), tiktok_commands: collectTikTokCommands(), tiktok_chat_commands: collectChatCommands(), roulette_command: $("rlCommand").value, vibesmas_hype_video: $("vxVideo").value, vibesmas_hype_overlay_video: $("vxOvVideo").value, tiktok_like_moment_video: $("lmVideo").value, tiktok_gift_fx: gfx };
+  return { ...out, ...collectEvents(), theme_schedule: collectSched(), routes: collectRoutes(), overlay_sizes: collectSizes(), credits_sections: collectCredits(), credits_effects: collectEffects(), alert_sources: collectSources(), brb_games: collectBrbGames(), tiktok_commands: collectTikTokCommands(), tiktok_chat_commands: collectChatCommands(), roulette_command: $("rlCommand").value, vibesmas_hype_video: $("vxVideo").value, vibesmas_hype_overlay_video: $("vxOvVideo").value, tiktok_like_moment_video: $("lmVideo").value, tiktok_gift_fx: gfx, tiktok_goals: goals };
 }
 
 async function save() {
@@ -1510,6 +1565,7 @@ function mxOptions(want, none = "None") {
 }
 function renderMixItUp() {
   const rc = $("rlCommand"), rw = rc.dataset.picked ?? state.settings.roulette_command ?? "";
+  if (!dirty) renderGoals();                                       // goals that run a command show its name
   rc.innerHTML = mxOptions(rw, "None"); rc.value = rw;            // the roulette's picker, on its own tab
   const saved = state.settings.tiktok_commands || {};
   document.querySelectorAll("[data-tcmd]").forEach(sel => {
@@ -1765,7 +1821,7 @@ const PAGES = {
   brb: ["Games & giveaways", "Be right back", "Games for chat while you step away, with a countdown."],
   vibesmas: ["Games & giveaways", "Vibesmas Express", "Your holiday hype train: a video and a gold title when a hype train starts."],
   twitch: ["Connections", "Twitch", "Connect your Twitch account for chat, follows, subs and the rest, and add API keys for names, pictures and clips."],
-  tiktok: ["Connections", "TikTok LIVE", "Alerts from your TikTok LIVE, widgets for OBS, like moments and gift effects."],
+  tiktok: ["Connections", "TikTok LIVE", "Alerts from your TikTok LIVE, widgets for OBS, like moments, gift effects, goals, welcomes and watch time."],
   mixitup: ["Connections", "MixItUp", "Run MixItUp commands from TikTok, and the URLs MixItUp calls to send Twitch events here."],
   tts: ["Connections", "Text to speech", "Reads TikTok chat and MixItUp messages aloud, one at a time."],
   credits: ["After the show", "Credits", "End-of-stream credits with everyone who followed, subbed, gifted, raided and chatted."],
@@ -2007,6 +2063,90 @@ const BRB_GAME_NAMES = { guess: ["Guess when I'm back", "Runs the whole time you
   pinata: ["Piñata", "!whack till it breaks"], sumo: ["Sumo arena", "!join, then !bump, last one in the ring wins"], tower: ["Tower stack", "!stack blocks, don't topple it"] };
 const BRB_PHASE = { idle: "Not running", away: "Running", back: "Showing welcome back" };
 /* ── Vibesmas ─────────────────────────────────────────────────────── */
+/* ── goals, viewers and watch time (3.1) ───────────────────────────── */
+let goals = { likes: [], shares: [] };
+const GOAL_FX = [["confetti", "Confetti"], ["lights", "Lights go wild"], ["video", "Play a video"], ["roulette", "Start a roulette"], ["command", "Run a MixItUp command"], ["none", "Just show it"]];
+function renderGoals(fromState) {
+  if (fromState !== false) goals = JSON.parse(JSON.stringify(state.goals || { likes: [], shares: [] }));
+  const vids = state.media.filter(f => f.kind === "video");
+  const opt = (v, t, on) => `<option value="${esc(v)}"${on ? " selected" : ""}>${esc(t)}</option>`;
+  for (const [kind, id] of [["likes", "goLikes"], ["shares", "goShares"]]) {
+    $(id).innerHTML = goals[kind].map((g, i) => `<div class="gfxrow" data-goal="${i}">
+      <input type="number" data-f="at" min="1" step="1" value="${esc(g.at || "")}" placeholder="How many" aria-label="How many ${kind}" style="width:120px">
+      <select data-f="do" aria-label="What happens">${GOAL_FX.map(([v, t]) => opt(v, t, g.do === v)).join("")}</select>
+      ${g.do === "video" ? `<select data-f="video" aria-label="Video">${opt("", "Pick a video", !g.video)}${vids.map(f => opt(f.name, f.name, f.name === g.video)).join("")}</select><button data-up>Upload</button>
+        <label class="gfxck"><input type="checkbox" data-f="key"${g.key !== false ? " checked" : ""}> Green screen</label>` : ""}
+      ${g.do === "roulette" ? `<input type="text" data-f="prize" maxlength="60" value="${esc(g.prize || "")}" placeholder="Prize (optional)" aria-label="Prize" style="width:170px">` : ""}
+      ${g.do === "command" ? `<select data-f="command" aria-label="MixItUp command">${mxOptions(g.command, "Pick a command")}</select>` : ""}
+      <input type="text" data-f="text" maxlength="40" value="${esc(g.text || "")}" placeholder="What viewers see, like Roulette time!" aria-label="What viewers see" style="flex:1 1 200px;min-width:0">
+      <span style="display:inline-flex;gap:10px"><button data-test>Test</button><button class="danger" data-del aria-label="Remove">✕</button></span></div>`).join("") || '<p class="hint">None yet.</p>';
+    $(id).querySelectorAll("[data-goal]").forEach(row => {
+      const i = +row.dataset.goal, g = goals[kind][i];
+      row.querySelectorAll("[data-f]").forEach(el => {
+        if (el.dataset.f === "command") el.value = g.command || "";
+        el.addEventListener("input", () => {
+          g[el.dataset.f] = el.type === "checkbox" ? el.checked : el.type === "number" ? Number(el.value) || 0 : el.value;
+          markDirty();
+          if (el.dataset.f === "do") renderGoals(false);
+        });
+      });
+      const up = row.querySelector("[data-up]");
+      if (up) up.onclick = () => { const f = $("goFile"); f.onchange = e => { upload(e.target.files[0], name => { g.video = name; renderGoals(false); }); f.value = ""; }; f.click(); };
+      row.querySelector("[data-test]").onclick = async () => {
+        if (dirty) return toast("Save settings first");
+        const r = await api(`/api/test/tiktok?kind=goal&of=${kind}&at=${g.at}`, { method: "POST" });
+        setRes($("goRes"), r.ok, r.result);
+      };
+      row.querySelector("[data-del]").onclick = () => { goals[kind].splice(i, 1); markDirty(); renderGoals(false); };
+    });
+  }
+  const n = goals.likes.length + goals.shares.length;
+  $("goChip").className = "chip" + (n ? " ok" : "");
+  $("goChip").lastChild.textContent = n ? `${n} goal${n === 1 ? "" : "s"}` : "Off";
+  $("goVolOut").textContent = Math.round((state.settings.tiktok_goal_volume ?? .6) * 100) + "%";
+}
+function goalAdd(kind) {
+  const list = goals[kind];
+  if (list.length >= 12) return toast("12 goals at most");
+  const last = list.length ? list[list.length - 1].at : 0;
+  list.push({ at: last ? last * 2 : kind === "likes" ? 5000 : 25, do: "confetti", text: "", video: "", key: true, prize: "", command: "" });
+  markDirty(); renderGoals(false);
+}
+function renderViewers() {
+  const s = state.settings, v = state.viewers || {};
+  const on = ["tiktok_welcome_new", "tiktok_welcome_back", "tiktok_welcome_away", "tiktok_streaks_on", "tiktok_share_on"].filter(k => s[k]).length;
+  $("vwChip").className = "chip" + (on ? " ok" : "");
+  $("vwChip").lastChild.textContent = on ? `${on} on` : "Off";
+  $("wtChip").className = "chip" + (s.tiktok_watch_on ? " ok" : "");
+  $("wtChip").lastChild.textContent = s.tiktok_watch_on ? "On" : "Off";
+  const left = Math.max(0, Math.round(s.tiktok_welcome_learn) - (v.lives || 0));
+  $("vwLearn").textContent = !v.on ? "Vibe TV starts remembering viewers when you switch on a welcome, streaks or watch time."
+    : `Knows ${(v.count || 0).toLocaleString()} viewer${v.count === 1 ? "" : "s"} from ${v.lives || 0} live${v.lives === 1 ? "" : "s"}.` + (s.tiktok_welcome_new && left ? ` First-timer cards start after ${left} more live${left === 1 ? "" : "s"}, so your regulars aren't called new.` : "");
+  loadViewers();
+}
+let viewerTimer = null;
+$("wtFind").addEventListener("input", () => { clearTimeout(viewerTimer); viewerTimer = setTimeout(loadViewers, 300); });
+async function loadViewers() {
+  const q = $("wtFind").value.trim(), r = await api("/api/tiktok/viewers?q=" + encodeURIComponent(q));
+  const post = body => api("/api/tiktok/viewers", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  $("wtList").innerHTML = (r.people || []).map(p => `<div class="gfxrow viewer"><div class="gfxhead">${p.avatar ? `<img src="${esc(p.avatar)}" alt="" class="gfxpic" style="border-radius:50%">` : '<span class="gfxpic" style="border-radius:50%"></span>'}
+      <div style="min-width:0"><b>${esc(p.name)}</b> <span class="hint">@${esc(p.key)}</span><br><span class="hint">${esc(p.time)}, ${p.visits} live${p.visits === 1 ? "" : "s"}, ${p.streak} in a row</span></div></div>
+      <input type="number" min="0" step="0.5" value="${(p.watched / 3600).toFixed(1)}" aria-label="Hours watched" style="width:100px"><span class="hint">hours</span>
+      <button data-set="${esc(p.key)}">Set</button><button class="danger" data-forget="${esc(p.key)}" aria-label="Forget ${esc(p.name)}">✕</button></div>`).join("")
+    || `<p class="hint">${q ? "Nobody by that name." : "Nobody yet."}</p>`;
+  $("wtList").querySelectorAll("[data-set]").forEach(b => b.onclick = async () => {
+    const x = await post({ key: b.dataset.set, hours: Number(b.parentElement.querySelector("input").value) || 0 });
+    toast(x.ok ? "Watch time set" : "That didn't work"); loadViewers();
+  });
+  $("wtList").querySelectorAll("[data-forget]").forEach(b => b.onclick = async () => {
+    if (!confirm(`Forget @${b.dataset.forget}? Their watch time and streak are erased.`)) return;
+    await post({ key: b.dataset.forget, remove: true }); loadViewers();
+  });
+}
+async function testCard(kind) {
+  const r = await api("/api/test/tiktok?kind=" + kind, { method: "POST" });
+  setRes($(kind === "watch" ? "wtRes" : "vwRes"), r.ok, r.result);
+}
 /* ── gift effects: four tiers by coins, and favourites ─────────────── */
 let gfx = { tiers: {}, favs: [] };
 const GFX_NAMES = { small: "Small", medium: "Medium", big: "Big", legendary: "Legendary" };

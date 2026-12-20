@@ -77,7 +77,14 @@ def srv(monkeypatch):
         record=lambda *a, **k: server.rec.record("tiktok", *a, **k),
         liked=lambda who, before, after: server.liked(who, before, after),
         gifted=lambda *a: server.gifted(*a),
-        streak=lambda *a, **k: server.gift_streak(*a, **k)))
+        streak=lambda *a, **k: server.gift_streak(*a, **k),
+        seen=lambda *a: server.viewer_seen(*a), shared=lambda who: server.shared_live(who)))
+    server.crowd.close()
+    (server.CONFIG / "tiktok_viewers.db").unlink(missing_ok=True)
+    monkeypatch.setattr(server, "crowd", server.Viewers(server.CONFIG / "tiktok_viewers.db"))
+    server.CARDS["queue"].clear()
+    server.CARDS["watch"].clear()
+    server.CARDS["task"] = None
     server.STREAKS.clear()
     server.ACTIVITY.clear()
     server.MOMENTS.update(task=None, lights_at=0.0)
