@@ -13,6 +13,8 @@ working in later ones.
   chat and buttons; two sliders set how much room. A wide overlay looks the
   same as before. See [docs/overlay.md](docs/overlay.md#a-vertical-canvas-tiktok).
 - **A vertical preview** in Settings, under the stream overlay's live preview.
+- **Streak cards are livelier.** "Username is on a 5 Stream streak!", with a
+  little fire burning next to it.
 - **The voice keeps up with chat.** The next messages are now made while one is
   being read, so there's no more silence between them. If the voice service is
   slow or stuck, Vibe TV asks again after 2 seconds instead of waiting.

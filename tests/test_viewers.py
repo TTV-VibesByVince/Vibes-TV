@@ -200,6 +200,7 @@ async def test_a_streak_card_takes_the_place_of_the_welcome(client, live, overla
     live.tiktok.like(viewer("Ann"), 5)                                       # 5 in a row, before the welcome even showed
     msg = await overlay.next("viewer_card")
     assert msg["card"] == "streak" and msg["count"] == 5 and queued(live) == []
+    assert f"{msg['title']} {msg['line']}" == "Ann is on a 5 Stream streak!"
 
 
 async def test_gifts_go_before_waiting_welcomes(client, live):

@@ -721,7 +721,7 @@
     <label class="switch"><span>Welcome first-timers<br><span class="hint">Big card, the first time ever someone chats: "Welcome! First time here!"</span></span><input type="checkbox" data-k="tiktok_welcome_new"></label>
     <label class="switch"><span>Welcome back regulars<br><span class="hint">Small card when they come in, once per live.</span></span><input type="checkbox" data-k="tiktok_welcome_back"></label>
     <label class="switch"><span>Welcome back people who've been away<br><span class="hint">Big card when they come in.</span></span><input type="checkbox" data-k="tiktok_welcome_away"></label>
-    <label class="switch"><span>Loyalty streaks<br><span class="hint">Small card at 3, 5, 10, 15, 25, 50 lives in a row and up. Chatting, liking, sharing or gifting counts as being there.</span></span><input type="checkbox" data-k="tiktok_streaks_on"></label>
+    <label class="switch"><span>Loyalty streaks<br><span class="hint">Small card with a fire, "Username is on a 5 Stream streak!", at 3, 5, 10, 15, 25, 50 and up. Chatting, liking, sharing or gifting counts as being there.</span></span><input type="checkbox" data-k="tiktok_streaks_on"></label>
     <label class="switch"><span>Forgive one missed live<br><span class="hint">Then again after 5 more in a row. Lives under 10 minutes never break a streak.</span></span><input type="checkbox" data-k="tiktok_streak_grace"></label>
     <label class="switch"><span>Share moments<br><span class="hint">Small card when someone shares your live, with the share goal if you have one.</span></span><input type="checkbox" data-k="tiktok_share_on"></label>
     <div class="grid2" style="grid-template-columns:repeat(auto-fill, minmax(220px, 1fr));margin-top:12px">
@@ -2160,7 +2160,7 @@ async function loadViewers() {
   const q = $("wtFind").value.trim(), r = await api("/api/tiktok/viewers?q=" + encodeURIComponent(q));
   const post = body => api("/api/tiktok/viewers", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   $("wtList").innerHTML = (r.people || []).map(p => `<div class="gfxrow viewer"><div class="gfxhead">${p.avatar ? `<img src="${esc(p.avatar)}" alt="" class="gfxpic" style="border-radius:50%">` : '<span class="gfxpic" style="border-radius:50%"></span>'}
-      <div style="min-width:0"><b>${esc(p.name)}</b> <span class="hint">@${esc(p.key)}</span><br><span class="hint">${esc(p.time)}, ${p.visits} live${p.visits === 1 ? "" : "s"}, ${p.streak} in a row</span></div></div>
+      <div style="min-width:0"><b>${esc(p.name)}</b> <span class="hint">@${esc(p.key)}</span><br><span class="hint">${esc(p.time)}, ${p.visits} live${p.visits === 1 ? "" : "s"}, ${p.streak} stream streak</span></div></div>
       <input type="number" min="0" step="0.5" value="${(p.watched / 3600).toFixed(1)}" aria-label="Hours watched" style="width:100px"><span class="hint">hours</span>
       <button data-set="${esc(p.key)}">Set</button><button class="danger" data-forget="${esc(p.key)}" aria-label="Forget ${esc(p.name)}">✕</button></div>`).join("")
     || `<p class="hint">${q ? "Nobody by that name." : "Nobody yet."}</p>`;

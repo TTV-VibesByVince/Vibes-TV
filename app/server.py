@@ -2162,12 +2162,13 @@ def greet(v):
     if v["arrived"] and v["before"] and S["tiktok_welcome_away"] and v["away"] >= S["tiktok_welcome_days"] * 86400:
         big_card("away", v, "Welcome back!", "We missed you!")
     elif v["arrived"] and S["tiktok_welcome_back"] and v["before"] >= S["tiktok_welcome_lives"] and not (v["grew"] and S["tiktok_streaks_on"] and loyal(v["streak"])):
-        small_card("back", v, f"Welcome back, {v['name']}!", f"{v['streak']} lives in a row" if v["streak"] > 1 and v["grew"] else "Good to see you")
+        small_card("back", v, f"Welcome back, {v['name']}!", f"On a {v['streak']} Stream streak!" if v["streak"] > 1 and v["grew"] else "Good to see you",
+                   {"count": v["streak"]} if v["streak"] > 1 and v["grew"] else None)
     if v["grew"] and S["tiktok_streaks_on"] and loyal(v["streak"]):
         q = CARDS["queue"]                          # their "welcome back" still waiting: this one says it better
         for m in [m for m in q if m["card"] == "back" and m["person"]["name"] == v["name"]]:
             q.remove(m)
-        small_card("streak", v, v["name"], f"{v['streak']} lives in a row!", {"count": v["streak"]})
+        small_card("streak", v, v["name"], f"is on a {v['streak']} Stream streak!", {"count": v["streak"]})
 
 
 def watch_card(person, watched, visits, streak):
@@ -3315,9 +3316,9 @@ async def api_test_tiktok(request):
         elif kind == "away":
             why = big_card("away", p, "Welcome back!", "We missed you!")
         elif kind == "back":
-            why = small_card("back", p, f"Welcome back, {p['name']}!", "4 lives in a row")
+            why = small_card("back", p, f"Welcome back, {p['name']}!", "On a 4 Stream streak!", {"count": 4})
         elif kind == "streak":
-            why = small_card("streak", p, p["name"], "5 lives in a row!", {"count": 5})
+            why = small_card("streak", p, p["name"], "is on a 5 Stream streak!", {"count": 5})
         elif kind == "share_card":
             why = share_card(p, tiktok_stats.data["shares"] + 1)
         else:

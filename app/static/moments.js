@@ -197,9 +197,20 @@ void main() { v = vec2((p.x + 1.0) / 2.0, (1.0 - p.y) / 2.0); gl_Position = vec4
 .mo-vcard[data-card="streak"] { border-color: #ff8a3d; } .mo-vcard[data-card="streak"] .mo-pic { background: #c9541a; } .mo-vcard[data-card="streak"] .mo-vline { color: #ffb88a; font-size: 2.4vh; font-weight: 800; }
 .mo-vcard[data-card="watch"] .mo-vline { color: #fff; font-size: 2.9vh; font-weight: 800; }
 .mo-vcard .done { color: #3ddc84; } .mo-vcard .mo-vbar.done i { background: #3ddc84; }
-.mo-flame { width: 7vh; height: 7vh; flex: none; position: relative; display: grid; place-items: center; }
-.mo-flame svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.mo-flame b { position: relative; font-weight: 900; font-size: 2.7vh; padding-top: 2vh; color: #3a1200; font-variant-numeric: tabular-nums; }
+.mo-flame { width: 8.4vh; height: 8.4vh; flex: none; position: relative; display: grid; place-items: center; }
+.mo-flame svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 0 1vh rgba(255, 120, 30, .75)); }
+.mo-flame path { transform-box: view-box; transform-origin: 12px 22px; }
+.mo-flame .f1 { animation: mo-lick1 .62s ease-in-out infinite alternate; } .mo-flame .f2 { animation: mo-lick2 .47s ease-in-out infinite alternate; } .mo-flame .f3 { animation: mo-lick3 .38s ease-in-out infinite alternate; }
+.mo-flame i { position: absolute; left: 50%; bottom: 45%; width: .7vh; height: .7vh; border-radius: 50%; background: #ffc34d; opacity: 0; animation: mo-spark 1.3s linear infinite; }
+.mo-flame i:nth-of-type(1) { --x: -2.6vh; } .mo-flame i:nth-of-type(2) { --x: 2.2vh; animation-delay: .28s; } .mo-flame i:nth-of-type(3) { --x: -1vh; animation-delay: .55s; background: #ff8a3d; }
+.mo-flame i:nth-of-type(4) { --x: 3vh; animation-delay: .8s; background: #ff8a3d; } .mo-flame i:nth-of-type(5) { --x: .8vh; animation-delay: 1.05s; }
+.mo-flame b { position: relative; font-weight: 900; font-size: 2.7vh; padding-top: 2.6vh; color: #3a1200; font-variant-numeric: tabular-nums; }
+.mo-flame b.long { font-size: 2vh; padding-top: 3vh; }
+.mo-flame.small { display: inline-grid; width: 2.8vh; height: 2.8vh; vertical-align: -.4vh; margin-right: .7vh; } .mo-flame.small i { display: none; }
+@keyframes mo-lick1 { from { transform: scale(1, .94) skewX(-4deg); } to { transform: scale(1.06, 1.1) skewX(5deg); } }
+@keyframes mo-lick2 { from { transform: scale(.74, .74) skewX(5deg); } to { transform: scale(.8, .9) skewX(-5deg); } }
+@keyframes mo-lick3 { from { transform: scale(.52, .5) skewX(-4deg); } to { transform: scale(.58, .62) skewX(6deg); } }
+@keyframes mo-spark { 0% { opacity: 0; transform: translate(-50%, 0) scale(1); } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(calc(-50% + var(--x)), -7vh) scale(.3); } }
 .mo-hi { position: absolute; inset: 0; z-index: 36; display: grid; place-items: center; pointer-events: none; opacity: 0; transition: opacity .4s;
   font-family: "Outfit", system-ui, sans-serif; color: #fff; text-align: center; }
 .mo-hi.on { opacity: 1; } .mo-hi.out { opacity: 0; transition: opacity .6s; }
@@ -409,7 +420,10 @@ void main() { v = vec2((p.x + 1.0) / 2.0, (1.0 - p.y) / 2.0); gl_Position = vec4
     const img = el.querySelector("img.mo-pic");
     if (img) img.onerror = () => { img.outerHTML = `<span class="mo-pic">${initialOf(p)}</span>`; };
   }
-  const FLAME = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#ff7a2f" d="M12.6 1.5c.8 3.6-1 5.3-2.8 7.3C8 10.700 5.500 12.600 5.500 16a6.500 6.500 0 0 0 13 0c0-2.900-1.400-4.800-2.500-6.400-.3 1.500-1 2.500-2 3 .5-4-.2-8.300-1.400-11.100z"/><path fill="#ffd166" d="M12.200 12c.3 1.800-3 2.800-3 5.500a3 3 0 0 0 6 0c0-2.300-1.600-3.500-3-5.500z"/></svg>';
+  /* a little fire: three flames licking at their own pace, and sparks going up */
+  const TONGUE = "M12.600 1.500c.8 3.600-1 5.300-2.800 7.300C8 10.700 5.500 12.600 5.500 16a6.500 6.500 0 0 0 13 0c0-2.900-1.400-4.800-2.500-6.400-.3 1.500-1 2.500-2 3 .5-4-.2-8.300-1.400-11.100z".replace(/(\.\d)0+/g, "$1");
+  const FLAME = `<svg viewBox="0 0 24 24" aria-hidden="true"><path class="f1" fill="#ff4d1f" d="${TONGUE}"/><path class="f2" fill="#ff9a2e" d="${TONGUE}"/><path class="f3" fill="#ffd95e" d="${TONGUE}"/></svg>`
+    + "<i></i>".repeat(5);
 
   function show(host, el, seconds) {
     host.appendChild(el);
@@ -432,13 +446,13 @@ void main() { v = vec2((p.x + 1.0) / 2.0, (1.0 - p.y) / 2.0); gl_Position = vec4
     if (ev.card === "watch") {
       const bits = [];
       if (ev.visits) bits.push(`${ev.visits.toLocaleString()} ${ev.visits === 1 ? "live" : "lives"}`);
-      if (ev.streak > 1) bits.push(`${ev.streak} in a row`);
+      if (ev.streak > 1) bits.push(`${ev.streak} Stream streak`);
       if (ev.need) more = `<div class="mo-vbar${ev.need.done ? " done" : ""}"><i data-w="${ev.need.part * 100}"></i></div><div class="mo-vsmall${ev.need.done ? " done" : ""}">${esc(ev.need.text)}</div>`;
       if (bits.length) more += `<div class="mo-vsmall">${bits.join(", ")}</div>`;
     }
     el.innerHTML = picOf(p) + `<div class="mo-vtext"><div class="mo-vtitle">${esc(ev.title)}</div>`
-      + (ev.card === "watch" ? `<div class="mo-vsmall">has watched for</div>` : "") + `<div class="mo-vline">${esc(ev.line)}</div>${more}</div>`
-      + (ev.card === "streak" ? `<span class="mo-flame">${FLAME}<b>${ev.count || ""}</b></span>` : "");
+      + (ev.card === "watch" ? `<div class="mo-vsmall">has watched for</div>` : "") + `<div class="mo-vline">${ev.card === "back" && ev.count ? `<span class="mo-flame small">${FLAME}</span>` : ""}${esc(ev.line)}</div>${more}</div>`
+      + (ev.card === "streak" ? `<span class="mo-flame">${FLAME}<b${ev.count > 99 ? ' class="long"' : ""}>${ev.count || ""}</b></span>` : "");
     fixPic(el, p);
     const bar = el.querySelector(".mo-vbar i");
     if (bar) requestAnimationFrame(() => requestAnimationFrame(() => { bar.style.width = bar.dataset.w + "%"; }));
