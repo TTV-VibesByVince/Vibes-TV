@@ -7,7 +7,7 @@ needs no key; it's imported only when something is actually spoken.
 
 Messages are read one at a time from their own short queue, so they never
 hold up alerts. The server makes the audio file; the overlay (and/or the TV)
-plays it.
+plays it. The next lines are made while one is playing, so they follow right on.
 """
 import asyncio
 import collections
@@ -21,8 +21,12 @@ from pathlib import Path
 log = logging.getLogger("vibetv.tts")
 
 BYTES_PER_SECOND = 6000     # edge-tts sends 48 kbit/s mono MP3
-MAX_WAITING = 5             # unread messages kept; older ones are dropped when chat is busy
-MAX_AGE = 60                # a message still waiting after this many seconds is dropped
+MAX_WAITING = 5             # unread messages kept; the rest are dropped when chat is busy
+MAX_AGE = 60                # Vibe TV's own lines are dropped after this many seconds (chat: the tts_max_age setting)
+AHEAD = 2                   # this many waiting messages get their audio made early
+SLOW = 2.0                  # no audio after this many seconds: ask a second time, and use whichever comes first
+GIVE_UP = 10.0              # and after this many, skip the message
+PAUSE = 0.15                # after each one; the audio itself already ends in a short silence
 KEEP_FILES = 600            # spoken audio files are deleted after this many seconds
 LINK_RE = re.compile(r"(https?://|www\.)\S+|\b\S+\.(com|net|org|tv|gg|ly|io|me|co)\b(/\S*)?", re.I)
 VOICE_RE = re.compile(r"^[a-z]{2,3}-[A-Za-z0-9]{2,8}(-[A-Za-z0-9]+)*Neural$")
@@ -89,6 +93,7 @@ class Speaker:
         self.speaking = None
         self.voices_cache = (0.0, None)
         self.counts = {"read": 0, "skipped": 0}
+        self.timing = None              # the last message: {"wait": chat to voice, "make": making the audio}, in seconds
         self.last_error = ""
 
     # ── what gets read ──
@@ -132,10 +137,14 @@ class Speaker:
                 self.last_said = {k: t for k, t in self.last_said.items() if t > cutoff}
         spoken = fill(self.S["tts_format"], name=who, message=text) if who else text
         while len(self.waiting) >= MAX_WAITING:
-            self.waiting.popleft()           # chat is busy: the oldest unread one goes
+            # chat is busy: the oldest one goes, but not one whose audio is already being made
+            old = next((m for m in self.waiting if "audio" not in m), self.waiting[0])
+            self.waiting.remove(old)
+            self.drop(old)
             self.counts["skipped"] += 1
         self.waiting.append({"spoken": spoken, "text": text, "from": who, "source": source,
                              "screen": screen, "at": time.monotonic()})
+        self.get_ahead()
         self.wake.set()
         return True, None
 
@@ -146,6 +155,7 @@ class Speaker:
         if not text:
             return False
         self.waiting.appendleft({"spoken": text, "text": text, "from": "", "source": "vibetv", "screen": screen, "at": time.monotonic()})
+        self.get_ahead()
         self.wake.set()
         return True
 
@@ -154,13 +164,64 @@ class Speaker:
         self.skip_now.set()
 
     def clear(self):
-        self.waiting.clear()
+        while self.waiting:
+            self.drop(self.waiting.popleft())
         self.skip_now.set()
+
+    # ── making the audio early ──
+    def get_ahead(self):
+        """Start making the audio for the next messages in line."""
+        for item in list(self.waiting)[:AHEAD]:
+            self.start(item)
+
+    def start(self, item):
+        if "audio" not in item:
+            item["audio"] = asyncio.get_running_loop().create_task(self.timed(item["spoken"]))
+            item["audio"].add_done_callback(lambda t: t.cancelled() or t.exception())   # one nobody waits for isn't an error
+        return item["audio"]
+
+    def drop(self, item):
+        if "audio" in item:
+            item["audio"].cancel()
+
+    async def timed(self, text):
+        t0 = time.monotonic()
+        return (*await self.audio(text), time.monotonic() - t0)
+
+    async def fetch(self, text):
+        """The voice service is usually quick, but now and then one request hangs
+        or fails: then a second one is sent, and the first to answer wins."""
+        def ask():
+            return asyncio.ensure_future(self.synth(text, self.S["tts_voice"], self.S["tts_rate"]))
+
+        tries, end, error = {ask()}, time.monotonic() + GIVE_UP, None
+        pending, again = set(tries), True
+        try:
+            while pending:
+                left = end - time.monotonic()
+                if left <= 0:
+                    break
+                done, pending = await asyncio.wait(pending, timeout=min(SLOW, left) if again else left,
+                                                   return_when=asyncio.FIRST_COMPLETED)
+                for t in done:
+                    if not t.exception():
+                        return t.result()
+                    error = t.exception()
+                if again:
+                    again = False
+                    second = ask()
+                    tries.add(second)
+                    pending.add(second)
+            raise error or TimeoutError("the voice service took too long")
+        finally:
+            for t in tries:
+                if not t.done():
+                    t.cancel()
 
     def status(self):
         return {"enabled": bool(self.S["tts_enabled"]), "waiting": len(self.waiting),
                 "speaking": self.speaking["text"] if self.speaking else None,
-                "counts": dict(self.counts), "error": self.last_error}
+                "counts": dict(self.counts), "error": self.last_error, "timing": self.timing}
 
     async def voices(self):
         """All voices (cached for a day)."""
@@ -172,7 +233,7 @@ class Speaker:
 
     async def audio(self, text):
         """MP3 for text in the chosen voice; returns (path, seconds)."""
-        data = await self.synth(text, self.S["tts_voice"], self.S["tts_rate"])
+        data = await self.fetch(text)
         self.folder.mkdir(parents=True, exist_ok=True)
         now = time.time()
         for old in self.folder.glob("*.mp3"):
@@ -193,17 +254,21 @@ class Speaker:
                 self.wake.clear()
                 await self.wake.wait()
             item = self.waiting.popleft()
-            if time.monotonic() - item["at"] > MAX_AGE:
+            if time.monotonic() - item["at"] > (MAX_AGE if item["source"] == "vibetv" else self.S["tts_max_age"]):
+                self.drop(item)
                 self.counts["skipped"] += 1
                 continue
+            self.start(item)
+            self.get_ahead()
             try:
-                path, secs = await self.audio(item["spoken"])
+                path, secs, took = await item["audio"]
                 self.last_error = ""
             except Exception as e:
                 self.last_error = f"{type(e).__name__}: {e}"[:200]
                 log.warning("tts failed: %s", self.last_error)
                 await asyncio.sleep(2)
                 continue
+            self.timing = {"wait": round(time.monotonic() - item["at"], 1), "make": round(took, 1)}
             self.speaking = item
             self.skip_now.clear()
             msg = {"type": "tts", "src": f"/cache/tts/{path.name}", "seconds": round(secs, 2),
@@ -212,7 +277,7 @@ class Speaker:
             try:
                 await self.play(msg, item["screen"])
                 try:
-                    await asyncio.wait_for(self.skip_now.wait(), secs + 0.5)
+                    await asyncio.wait_for(self.skip_now.wait(), secs + PAUSE)
                 except asyncio.TimeoutError:
                     pass
                 self.counts["read"] += 1

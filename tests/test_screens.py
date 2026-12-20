@@ -10,7 +10,7 @@ from aiohttp import web
 async def test_hello_tells_each_screen_what_it_needs(client, tv, overlay):
     assert tv.hello["screen"] == "tv" and "logo" in tv.hello
     cfg = overlay.hello["overlay"]
-    assert set(cfg) == {"position", "scale", "opacity", "seconds", "darken"}
+    assert set(cfg) == {"position", "scale", "opacity", "seconds", "darken", "tall_top", "tall_bottom"}
     assert (cfg["position"], cfg["scale"], cfg["opacity"]) == ("bottom-left", 1.0, 0.85)
 
 
@@ -272,3 +272,10 @@ async def test_embedded_tv_page(client):
     assert r.status == 200 and "EMBED" in await r.text()
     state = await (await client.get("/api/state")).json()
     assert state["size_defaults"]["raid"] == "full" and "welcome" not in state["size_events"]
+
+
+async def test_room_for_tiktok_on_a_vertical_canvas(client, overlay):
+    assert (await client.post("/api/settings", json={"overlay_tall_bottom": 60})).status == 400
+    assert (await client.post("/api/settings", json={"overlay_tall_top": 5, "overlay_tall_bottom": 40})).status == 200
+    info = (await overlay.next("logo_src", timeout=2))["overlay"]
+    assert (info["tall_top"], info["tall_bottom"]) == (5, 40)

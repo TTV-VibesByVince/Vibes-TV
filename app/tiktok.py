@@ -11,7 +11,9 @@ changes things. It's imported only when the feature is switched on, so the
 rest of Vibe TV never depends on it.
 """
 import asyncio
+import collections
 import logging
+import statistics
 import time
 
 log = logging.getLogger("vibetv.tiktok")
@@ -66,6 +68,7 @@ class TikTokWatcher:
         self.followed = {}
         self.shared = {}
         self.counts = {"follow": 0, "sub": 0, "gift": 0, "share": 0, "chat": 0}
+        self.late = collections.deque(maxlen=9)     # seconds TikTok took with the last chat messages
 
     # ── what the settings page shows ──
     def set_state(self, state, detail=""):
@@ -77,7 +80,8 @@ class TikTokWatcher:
 
     def status(self):
         return {"state": self.state, "detail": self.detail, "username": self.S["tiktok_username"],
-                "since": int(self.since), "counts": dict(self.counts)}
+                "since": int(self.since), "counts": dict(self.counts),
+                "late": round(statistics.median(self.late), 1) if self.late else None}
 
     # ── start / stop when the settings change ──
     def reconfigure(self):
@@ -129,6 +133,7 @@ class TikTokWatcher:
 
             @client.on(CommentEvent)
             async def _chat(e):
+                self.time_chat(getattr(getattr(e, "common", None), "create_time", 0))
                 self.chat(person(e.user), getattr(e, "comment", "") or getattr(e, "content", "") or "")
 
             @client.on(SubNotifyEvent)
@@ -219,6 +224,13 @@ class TikTokWatcher:
                     self.liked(who, before, after)
                 except Exception as e:                  # a like moment must never stop the likes counting
                     log.warning("tiktok: like moment failed: %s", e)
+
+    def time_chat(self, sent):
+        """How long TikTok took to hand over the latest chat messages (their own
+        timestamp, in milliseconds), so a slow TikTok shows in Settings."""
+        late = time.time() - (sent or 0) / 1000
+        if sent and -60 < late < 600:           # no time, or one that makes no sense
+            self.late.append(max(0.0, late))
 
     def chat(self, who, text):
         self.counts["chat"] += 1

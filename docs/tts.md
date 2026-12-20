@@ -42,12 +42,24 @@ OBS still plays it on your PC, but your viewers won't hear it.
 | What it says | `{name} says {message}` by default. Must include `{message}`. `[{name}: ]{message}` reads the name only when there is one. |
 | Longest message | Longer messages are cut at a word, 150 characters by default. |
 | Same person again after | A cooldown per person, 15 seconds by default, so one viewer can't hog it. |
+| Skip messages that waited over | 20 seconds by default. Lower keeps the voice closer to the chat, higher reads more of it. |
 | Never read messages with these words | Whole words, comma or one per line. A message with any of them isn't read at all. |
 | Show what's being read on screen | A small bubble with their name and message, in the corner opposite your alerts. |
 
 Always skipped: chat commands (starting with `!`) and messages with links.
-When chat is busy, only the newest 5 messages wait their turn, and a message
-that has waited a minute is dropped, so it never falls far behind.
+When chat is busy, only 5 messages wait their turn (the next two and the
+newest), and one that has waited too long is skipped, so it never falls far
+behind.
+
+## If the voice is late
+
+The next lines are made while one is being read, and a slow request is sent
+again, so there's no gap between messages. Under Settings > **Text to speech**,
+the status line shows how long the last message waited, how long making the
+voice took, and how late TikTok itself hands over the chat. If TikTok is the
+slow one, nothing here can speed it up. If messages mostly wait for each other,
+raise the **Speed**, shorten **What it says** (`{message}` alone skips the
+name), or lower **Skip messages that waited over**.
 
 ## Where it plays
 

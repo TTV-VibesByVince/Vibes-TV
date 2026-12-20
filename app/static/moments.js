@@ -22,7 +22,8 @@
    Moments.welcome(host, ev, { lite })
      a big one in the middle: ev = { card: new|away, seconds, title, line, person }.
    Moments.goal(host, ev, { lite })
-     a like or share goal reached: ev = { kind, at, text, seconds, next: {at, text} }. */
+     a like or share goal reached: ev = { kind, at, text, seconds, next: {at, text} }.
+   For these two, opts.burst is where their confetti falls, if not in host. */
 (function () {
   "use strict";
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -453,7 +454,7 @@ void main() { v = vec2((p.x + 1.0) / 2.0, (1.0 - p.y) / 2.0); gl_Position = vec4
     el.innerHTML = `<div class="mo-hibox"><div class="mo-hipic">${picOf(p)}<span class="mo-wave" aria-hidden="true">👋</span></div>
       <div class="mo-hititle">${esc(ev.title)}</div><div class="mo-hiname">${esc(p.name)}</div><div class="mo-hiline">${esc(ev.line)}</div></div>`;
     fixPic(el, p);
-    if (ev.card === "new") burst(host, { fx: "confetti" }, opts);
+    if (ev.card === "new") burst(opts.burst || host, { fx: "confetti" }, opts);
     return show(host, el, ev.seconds || 6);
   }
 
@@ -463,9 +464,10 @@ void main() { v = vec2((p.x + 1.0) / 2.0, (1.0 - p.y) / 2.0); gl_Position = vec4
     el.className = "mo-hi";
     el.style.setProperty("--c", "#ffc34d");
     el.innerHTML = `<div class="mo-hibox"><div class="mo-hititle">${Number(ev.at).toLocaleString()} ${what}!</div>`
-      + `<div class="mo-hiname">${esc(ev.text || "Goal reached")}</div>`
+      + `<div class="mo-hiname long">${esc(ev.text || "Goal reached")}</div>`
       + (ev.next ? `<div class="mo-hinext">Next: ${Number(ev.next.at).toLocaleString()} ${what}${ev.next.text ? ", " + esc(ev.next.text) : ""}</div>` : "") + `</div>`;
-    if (ev.confetti) burst(host, { fx: "confetti" }, opts || {});
+    opts = opts || {};
+    if (ev.confetti) burst(opts.burst || host, { fx: "confetti" }, opts);
     return show(host, el, ev.seconds || 6);
   }
 

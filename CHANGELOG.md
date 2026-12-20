@@ -4,6 +4,24 @@ What changed in each version of Vibe TV. The version is shown at the top of
 the settings page. MixItUp URLs that worked in an earlier version keep
 working in later ones.
 
+## 3.2 (2026-12-19)
+
+- **The stream overlay fits a vertical canvas.** A Browser source that's taller
+  than it is wide (1080 x 1920, for TikTok) gets its own layout by itself:
+  everything in one column, so cards never cover each other or run off the
+  edge, and long names take a second line. It keeps clear of TikTok's name bar,
+  chat and buttons; two sliders set how much room. A wide overlay looks the
+  same as before. See [docs/overlay.md](docs/overlay.md#a-vertical-canvas-tiktok).
+- **A vertical preview** in Settings, under the stream overlay's live preview.
+- **The voice keeps up with chat.** The next messages are now made while one is
+  being read, so there's no more silence between them. If the voice service is
+  slow or stuck, Vibe TV asks again after 2 seconds instead of waiting.
+- **Skip messages that waited over** is new under Text to speech: 20 seconds by
+  default, down from a fixed minute.
+- **See where a delay comes from.** The status line under Text to speech shows
+  how long the last message waited, how long making the voice took, and how
+  late TikTok hands over the chat.
+
 ## 3.1 (2026-12-19)
 
 All of this is for TikTok LIVE, off until you switch it on, under Settings >
