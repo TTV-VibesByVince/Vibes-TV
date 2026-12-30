@@ -723,6 +723,20 @@
   </section>
 
   <section class="wide" data-tab="tiktok">
+    <h2>Their picture on your Govee curtain</h2>
+    <p class="hint">When someone does one of these on your TikTok LIVE, their profile picture shows on your Govee curtain light. Vibe TV tells Govee Light Controller itself, so it doesn't need MixItUp.
+      The controller (V1.5 or newer) must be open on your PC, with <b>Accept requests from my network</b> on.</p>
+    <label class="switch"><span>When someone follows</span><input type="checkbox" data-k="tiktok_curtain_follow"></label>
+    <label class="switch"><span>When someone subscribes</span><input type="checkbox" data-k="tiktok_curtain_sub"></label>
+    <label class="switch"><span>When someone sends a gift<br><span class="hint">Only gifts big enough for an alert.</span></span><input type="checkbox" data-k="tiktok_curtain_gift"></label>
+    <label class="f"><span>The controller's address <span class="hint">(blank: the same one as on the Roulette page)</span></span>
+      <input type="text" class="mono" data-k="tiktok_curtain_url" placeholder="http://192.168.1.50:8765/gif/avatar?url={avatar}&amp;seconds=10" spellcheck="false"></label>
+    <p class="hint">Use your PC's address, not localhost: that would be the machine Vibe TV runs on. <span class="mono">{avatar}</span> becomes their picture. Several at once take turns.</p>
+    <div class="row" style="margin-top:8px"><button onclick="testCurtain()">Test with my Twitch picture</button></div>
+    <div class="result" id="ctRes"></div>
+  </section>
+
+  <section class="wide" data-tab="tiktok">
     <h2>Goals <span class="chip" id="goChip"><i></i><span>Off</span></span></h2>
     <p class="hint">Likes and shares for the whole live. When a goal is reached it shows on your TikTok overlay and sets off what you picked, then the bar moves on to the next goal.
       The bars are on the <b>Like counter</b> widget. They start over with each live.</p>
@@ -1818,6 +1832,11 @@ $("pvBrb").addEventListener("change", () => showPreview("brb"));
 for (const [sel, file] of [["vxVideo", "vxFile"], ["vxOvVideo", "vxOvFile"], ["lmVideo", "lmFile"]]) {
   $(sel).addEventListener("change", () => { $(sel).dataset.picked = $(sel).value; markDirty(); });
   $(file).addEventListener("change", e => { upload(e.target.files[0], sel); e.target.value = ""; });
+}
+
+async function testCurtain() {
+  const r = await api("/api/test/tiktok?kind=curtain", { method: "POST" });
+  setRes($("ctRes"), r.ok, r.result);
 }
 
 /* ── Viewers: who came to each Twitch stream ───────────────────────── */

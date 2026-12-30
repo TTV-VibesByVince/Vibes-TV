@@ -173,6 +173,25 @@ gift's effect plays. Up to 4 show at once, stacked on the side you pick, and
 one that goes quiet for 6 seconds fades by itself. **Test a combo** plays a
 Rose ×25. Switch it off under **Combo counter** if you'd rather not have it.
 
+## Their picture on your Govee curtain
+
+Settings > TikTok LIVE > **Their picture on your Govee curtain** shows someone's
+profile picture on a Govee curtain light when they follow, subscribe or send a
+gift (one big enough for an alert). MixItUp isn't involved.
+
+It needs Govee Light Controller V1.5 or newer, open on your PC, with your Govee
+account connected and **Accept requests from my network** on. The address is
+
+`http://<your PC>:8765/gif/avatar?url={avatar}&seconds=10`
+
+or leave it blank to use the one on the Roulette page. Don't use `localhost`
+unless Vibe TV runs on that same PC. **Test with my Twitch picture** tries it out
+with the saved address.
+
+Pictures take turns, for the number of seconds in the address (8 without one).
+In a rush, the newest five wait. It shows a few seconds late, as it goes
+through Govee's cloud.
+
 ## Goals
 
 Settings > **TikTok LIVE** > **Goals**: a ladder of goals for the whole live's
