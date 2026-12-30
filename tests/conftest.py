@@ -57,7 +57,7 @@ def srv(monkeypatch):
     (server.CONFIG / "twitch_login.json").unlink(missing_ok=True)
     monkeypatch.setattr(server, "twitch_live", server.TwitchLive(server.S, server.CONFIG / "twitch_login.json",
                                                                  lambda kind, d: server.twitch_event(kind, d),
-                                                                 on_raw=lambda kind, ev: server.rec.record("twitch", kind, ev)))
+                                                                 on_raw=lambda kind, ev: server.twitch_raw(kind, ev)))
     server.rec.close()
     for f in server.CONFIG.glob("wrapped*"):
         shutil.rmtree(f) if f.is_dir() else f.unlink()
@@ -79,6 +79,10 @@ def srv(monkeypatch):
         gifted=lambda *a: server.gifted(*a),
         streak=lambda *a, **k: server.gift_streak(*a, **k),
         seen=lambda *a: server.viewer_seen(*a), shared=lambda who: server.shared_live(who)))
+    server.guests.close()
+    (server.CONFIG / "viewers.db").unlink(missing_ok=True)
+    monkeypatch.setattr(server, "guests", server.Guests(server.CONFIG / "viewers.db", lambda: server.credits_ignored(server.S["credits_ignore"]),
+                                                        server.wrapped_off))
     server.crowd.close()
     (server.CONFIG / "tiktok_viewers.db").unlink(missing_ok=True)
     monkeypatch.setattr(server, "crowd", server.Viewers(server.CONFIG / "tiktok_viewers.db"))

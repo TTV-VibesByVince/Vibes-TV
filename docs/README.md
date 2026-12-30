@@ -11,6 +11,7 @@
 | [End credits](credits.md) | Movie-style credits with everyone from this stream and their pictures |
 | [Be right back](brb.md) | A BRB screen with a countdown, and games chat plays while you're away |
 | [Vibesmas Express](vibesmas.md) | Holiday alerts as a train across the screen, and a video when a hype train starts |
+| [Viewers](viewers.md) | Optional: who came to your Twitch streams, lurkers too, and which of them stream |
 | [Wrapped](wrapped.md) | Optional: counts your channel's year, for a Wrapped show |
 | [Roulette](roulette.md) | A giveaway on the stream overlay: chat joins, the reel picks a winner |
 | [Text to speech](tts.md) | Optional: TikTok chat and `/tts` read aloud with Microsoft Edge voices |
