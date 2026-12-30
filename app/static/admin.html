@@ -126,6 +126,10 @@
   .gfxhead input { flex: 1; min-width: 0; }
   .gfxrow select { width: auto; max-width: 220px; }
   .gfxck { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; white-space: nowrap; }
+  .vwrow { padding: 8px 12px; } .vwrow.done { opacity: .55; }
+  .vwrow .gfxhead { flex-basis: 300px; } .vwrow img.gfxpic { width: 40px; height: 40px; object-fit: cover; }
+  .vwrow a { font-weight: 700; } .vwrow label { display: inline-flex; align-items: center; gap: 7px; font-size: 14px; cursor: pointer; }
+  .vlive { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 6px; background: #e91916; color: #fff; font-size: 11px; font-weight: 700; vertical-align: 1px; }
   .gfxpic { width: 32px; height: 32px; border-radius: 8px; object-fit: contain; background: #0d0b14; flex: none; }
   .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   .row > input { flex: 1; min-width: 0; }
@@ -321,7 +325,7 @@
     <div class="ng"><div class=ngt>On stream</div><a href="#alerts" data-page="alerts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10 21h4"/></svg><span>Alerts</span><em></em></a><a href="#overlay" data-page="overlay"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8"/></svg><span>Stream overlay</span><em></em></a><a href="#lights" data-page="lights"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5V16h8v-2.5A6 6 0 0 0 12 3z"/></svg><span>Lights</span><em></em></a><a href="#commands" data-page="commands"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h7"/></svg><span>Commands overlay</span><em></em></a></div>
     <div class="ng"><div class=ngt>Games &amp; giveaways</div><a href="#roulette" data-page="roulette"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3v9l6 4"/></svg><span>Roulette</span><em></em></a><a href="#brb" data-page="brb"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="12" rx="3"/><path d="M8 11v4M6 13h4M15 12h.01M18 14h.01"/></svg><span>Be right back</span><em></em></a><a href="#vibesmas" data-page="vibesmas"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="9" width="18" height="8" rx="2"/><circle cx="7" cy="19" r="2"/><circle cx="17" cy="19" r="2"/><path d="M7 9V5h6l3 4"/></svg><span>Vibesmas Express</span><em></em></a></div>
     <div class="ng"><div class=ngt>Connections</div><a href="#twitch" data-page="twitch"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h16v11l-5 5h-4l-3 3v-3H4z"/><path d="M10 8v4M15 8v4"/></svg><span>Twitch</span><em></em></a><a href="#tiktok" data-page="tiktok"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3v11a4 4 0 1 1-4-4"/><path d="M14 3c0 3 2 5 5 5"/></svg><span>TikTok LIVE</span><em></em></a><a href="#mixitup" data-page="mixitup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg><span>MixItUp</span><em></em></a><a href="#tts" data-page="tts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9a4 4 0 0 1 0 6"/></svg><span>Text to speech</span><em></em></a></div>
-    <div class="ng"><div class=ngt>After the show</div><a href="#credits" data-page="credits"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5z"/><path d="M9 8h6M9 12h6M9 16h4"/></svg><span>Credits</span><em></em></a><a href="#wrapped" data-page="wrapped"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Wrapped</span><em></em></a></div>
+    <div class="ng"><div class=ngt>After the show</div><a href="#viewers" data-page="viewers"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M16 4a4 4 0 0 1 0 8M18.5 14.5A7 7 0 0 1 22 21"/></svg><span>Viewers</span><em></em></a><a href="#credits" data-page="credits"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5z"/><path d="M9 8h6M9 12h6M9 16h4"/></svg><span>Credits</span><em></em></a><a href="#wrapped" data-page="wrapped"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Wrapped</span><em></em></a></div>
     <div class="ng nfoot"><a href="#backup" data-page="backup"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1l2-1.6-2-3.4-2.4 1a7 7 0 0 0-1.7-1L14.5 3h-5l-.3 2.6a7 7 0 0 0-1.7 1l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 1.7 1l.3 2.4h5l.3-2.6a7 7 0 0 0 1.7-1l2.4 1 2-3.4-2-1.6c.1-.3.1-.7.1-1z"/></svg><span>Setup &amp; backup</span><em></em></a></div>
 </nav>
 <div class="scrim" onclick="menu(false)"></div>
@@ -995,6 +999,24 @@
     <ol class="rlwins" id="rlWins"></ol>
   </section>
 
+  <section class="wide" data-tab="viewers">
+    <h2>Who was there <span class="chip" id="guChip"><i></i><span>Off</span></span></h2>
+    <p class="hint">Once a minute while you're live, Twitch lists who's connected to your chat, whether they talk or not. The list only shows here, never on stream or in chat.
+      People who aren't logged in, or watch without chat, aren't on Twitch's list, so it's usually shorter than your viewer count.</p>
+    <label class="switch"><span>Keep a list of who comes to my Twitch streams<br><span class="hint">On your own server, for 90 days. Switching it off keeps what's there.</span></span><input type="checkbox" data-k="viewers_on"></label>
+    <div class="result" id="guRes"></div>
+    <div id="guBox" hidden>
+      <div class="row" style="margin-top:12px"><select id="guStream" aria-label="Stream" style="flex:1;min-width:220px"></select>
+        <span class="seg" id="guSeg" style="margin-left:0"><button data-f="visit">To visit</button><button data-f="streamers">Streamers</button><button data-f="all">Everyone</button><button data-f="hidden">Hidden</button></span>
+        <button id="guRefresh">Refresh</button></div>
+      <p class="hint" id="guCount" style="margin-top:10px"></p>
+      <div id="guList" class="gfx" style="margin-top:8px"></div>
+      <p class="hint" style="margin-top:12px">Twitch doesn't say who's a streamer. Here it's anyone who's an affiliate or partner, or whose channel has ever had a category or title.
+        Known bots and the Credits page's "never" list are left out; hide anyone else with ✕. Ticking Visited lasts until they come to another stream.</p>
+      <div class="row" style="margin-top:8px"><button class="danger" id="guErase">Erase the whole list</button></div>
+    </div>
+  </section>
+
   <section class="wide" data-tab="wrapped">
     <h2>Wrapped <span class="chip" id="wrChip"><i></i><span>Off</span></span></h2>
     <p class="hint">Counts your year as it happens, for a Wrapped show at the end of it. It saves totals for each person and stream, and never what
@@ -1106,7 +1128,7 @@ async function load() {
     else el.value = s[k] ?? "";
   });
   dirty = false; DIRTY.clear(); setRes($("saveRes"), null, ""); saveBar();
-  renderStatus(); renderMedia(); renderUrls(); renderThemes(); renderSched(s.theme_schedule || []); renderEvents(); renderRoutes(); renderCredits(); renderSources(); renderReqs(); speedLabel(); renderBrb(); renderVibesmas(); renderLikeMoments(); renderGiftFx(); renderGoals(); renderViewers(); tallZones(); renderRoulette(); if (location.hash === "#wrapped") loadWrapped(); delete $("mxChat").dataset.live; renderMixItUp();
+  renderStatus(); renderMedia(); renderUrls(); renderThemes(); renderSched(s.theme_schedule || []); renderEvents(); renderRoutes(); renderCredits(); renderSources(); renderReqs(); speedLabel(); renderBrb(); renderVibesmas(); renderLikeMoments(); renderGiftFx(); renderGoals(); renderViewers(); tallZones(); renderRoulette(); if (location.hash === "#wrapped") loadWrapped(); if (page === "viewers") loadGuests(); delete $("mxChat").dataset.live; renderMixItUp();
   loadVoices(s.tts_voice);
   if (s.mixitup_url) loadMixItUp(false);
 }
@@ -1798,6 +1820,52 @@ for (const [sel, file] of [["vxVideo", "vxFile"], ["vxOvVideo", "vxOvFile"], ["l
   $(file).addEventListener("change", e => { upload(e.target.files[0], sel); e.target.value = ""; });
 }
 
+/* ── Viewers: who came to each Twitch stream ───────────────────────── */
+let guData = null, guShow = "visit";
+const guPost = body => api("/api/viewers", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+const guDays = t => { const d = Math.floor((Date.now() / 1000 - t) / 86400); return d < 1 ? "in the last day" : d === 1 ? "yesterday" : d < 60 ? d + " days ago" : Math.round(d / 30) + " months ago"; };
+async function loadGuests() {
+  const g = guData = await api("/api/viewers?stream=" + encodeURIComponent($("guStream").value));
+  const chip = $("guChip");
+  chip.className = "chip " + (!g.on ? "" : !g.connected || !g.chatters || g.trouble ? "bad" : "ok");
+  chip.lastChild.textContent = !g.on ? "Off" : !g.connected ? "Twitch not connected" : !g.chatters ? "Needs permission" : g.trouble ? "Problem" : g.live ? "Watching your chat" : "Ready";
+  setRes($("guRes"), !g.on || (g.connected && g.chatters && !g.trouble) ? null : false,
+    !g.on ? "" : !g.connected ? "Connect your Twitch account on the Twitch page first."
+      : !g.chatters ? "Twitch hasn't given Vibe TV permission to see who's in chat. On the Twitch page, disconnect and connect once more."
+      : g.trouble ? "Last problem: " + g.trouble : g.streams.length ? "" : "Nothing yet. The list starts with your next stream.");
+  $("guBox").hidden = !g.streams.length;
+  $("guStream").innerHTML = (g.streams || []).map((s, i) => `<option value="${s.id}"${s.id === g.stream ? " selected" : ""}>${esc((i === 0 && g.live ? "Live now: " : wrDate(s.started) + ": ") + (s.title || "Stream"))} (${s.people})</option>`).join("");
+  drawGuests();
+}
+function drawGuests() {
+  const g = guData, seen = g.people.filter(p => !p.hidden), streamers = seen.filter(p => p.streams), left = streamers.filter(p => !p.visited);
+  const list = (guShow === "visit" ? left : guShow === "streamers" ? streamers : guShow === "hidden" ? g.people.filter(p => p.hidden) : seen)
+    .slice().sort((a, b) => !!b.live - !!a.live);
+  $("guSeg").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.f === guShow));
+  $("guCount").textContent = `${seen.length} ${seen.length === 1 ? "person" : "people"}, ${seen.filter(p => !p.chatted).length} lurking. ${streamers.length} stream${streamers.length === 1 ? "s" : ""}, ${left.length} left to visit`
+    + (g.live_known ? `, ${streamers.filter(p => p.live).length} live now.` : ".");
+  $("guList").innerHTML = list.map(p => {
+    const url = "https://www.twitch.tv/" + encodeURIComponent(p.login);
+    const about = [p.kind ? p.kind[0].toUpperCase() + p.kind.slice(1) : "", p.live ? "" : p.game, !p.live && p.last_stream ? "streamed " + guDays(p.last_stream) : "",
+      p.visited_at ? "you visited " + guDays(p.visited_at) : ""].filter(Boolean).join(" · ");
+    return `<div class="gfxrow viewer vwrow${p.visited && guShow !== "visit" ? " done" : ""}"><div class="gfxhead">${p.avatar ? `<img src="${esc(p.avatar)}" alt="" class="gfxpic" style="border-radius:50%" loading="lazy">` : '<span class="gfxpic" style="border-radius:50%;width:40px;height:40px"></span>'}
+      <div style="min-width:0"><a href="${url}" target="_blank" rel="noopener">${esc(p.name)}</a>${p.live ? `<span class="vlive">LIVE</span> <span class="hint">${esc(p.live.game)}, ${p.live.viewers.toLocaleString()} watching</span>` : ""}
+        <br><span class="hint">${esc(p.secs < 60 ? "Popped in" : "Here for " + p.time)}, ${p.chatted ? "chatted" : "lurked"}${p.times > 1 ? `, came to ${p.times} streams` : ""}</span>${about ? `<br><span class="hint">${esc(about)}</span>` : ""}</div></div>
+      ${p.streams && !p.hidden ? `<label><input type="checkbox" data-visit="${esc(p.id)}"${p.visited ? " checked" : ""}>Visited</label>` : ""}
+      ${p.hidden ? `<button data-hide="${esc(p.id)}" data-on="">Show again</button>` : `<button data-hide="${esc(p.id)}" data-on="1" aria-label="Hide ${esc(p.name)}" title="Hide: a bot, or someone you don't want listed">✕</button>`}</div>`;
+  }).join("") || `<p class="hint">${{ visit: streamers.length ? "You've visited everyone who streams. Nice!" : "No streamers here yet.", streamers: "No streamers here yet.", hidden: "Nobody's hidden.", all: "Nobody yet." }[guShow]}</p>`;
+  $("guList").querySelectorAll("[data-visit]").forEach(b => b.onchange = async () => { await guPost({ id: b.dataset.visit, visited: b.checked }); loadGuests(); });
+  $("guList").querySelectorAll("[data-hide]").forEach(b => b.onclick = async () => { await guPost({ id: b.dataset.hide, hidden: !!b.dataset.on }); loadGuests(); });
+}
+$("guSeg").querySelectorAll("button").forEach(b => b.onclick = () => { guShow = b.dataset.f; drawGuests(); });
+$("guStream").addEventListener("change", e => { e.stopPropagation(); loadGuests(); });
+$("guRefresh").onclick = () => loadGuests();
+$("guErase").onclick = async () => {
+  if (!confirm("Erase the whole viewer list, every stream, and who you've visited? This can't be undone.")) return;
+  await guPost({ erase: true }); loadGuests();
+};
+setInterval(() => { if (page === "viewers" && !document.hidden) loadGuests(); }, 60000);
+
 /* ── Wrapped ───────────────────────────────────────────────────────── */
 const wrNum = n => Math.round(n || 0).toLocaleString();
 const wrDate = t => new Date(t * 1000).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
@@ -1879,6 +1947,7 @@ const PAGES = {
   tiktok: ["Connections", "TikTok LIVE", "Alerts from your TikTok LIVE, widgets for OBS, like moments, gift effects, goals, welcomes and watch time."],
   mixitup: ["Connections", "MixItUp", "Run MixItUp commands from TikTok, and the URLs MixItUp calls to send Twitch events here."],
   tts: ["Connections", "Text to speech", "Reads TikTok chat and MixItUp messages aloud, one at a time."],
+  viewers: ["After the show", "Viewers", "Who came to your Twitch streams, lurkers too, and which of them stream, so you can drop in on theirs."],
   credits: ["After the show", "Credits", "End-of-stream credits with everyone who followed, subbed, gifted, raided and chatted."],
   wrapped: ["After the show", "Wrapped", "Your year, counted as it happens, for a Wrapped show at the end of it."],
   backup: ["", "Setup & backup", "Save all your settings to one file, or bring them back."],
@@ -1894,6 +1963,7 @@ function showPage(name, opts = {}) {
   page = name;
   if (name === "roulette") rlStatus();
   if (name === "wrapped") loadWrapped();
+  if (name === "viewers") loadGuests();
   document.body.className = document.body.className.replace(/\bpage-\S+/g, "").trim() + " page-" + name;
   document.querySelectorAll("[data-page]").forEach(a => a.classList.toggle("on", a.dataset.page === name || (a.closest(".tabbar") && name !== "home" && name !== "alerts" && a.dataset.page === "roulette" && PAGES[name][0] === "Games & giveaways")));
   const secs = [...document.querySelectorAll("main > section[data-tab]")];

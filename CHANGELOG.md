@@ -4,6 +4,15 @@ What changed in each version of Vibe TV. The version is shown at the top of
 the settings page. MixItUp URLs that worked in an earlier version keep
 working in later ones.
 
+## 3.5 (2026-12-29)
+
+- **See who came to your Twitch streams, lurkers too.** The new **Viewers** page
+  lists everyone Twitch had in your chat, how long they were there and whether
+  they talked. The ones who stream come first, with who's live now and a link to
+  their channel, and a Visited box so you know who you still want to drop in on.
+  Off until you switch it on, and it only shows in Settings. See
+  [docs/viewers.md](docs/viewers.md).
+
 ## 3.4 (2026-12-20)
 
 - **TikTok cards change color.** Welcomes, streaks, shares, watch time and goals

@@ -56,13 +56,14 @@ import mixitup
 import wrapped
 import roulette as rl_game
 from tiktok import TikTokWatcher
+from guests import Guests
 from session import SECTIONS as CREDIT_SECTIONS, Session
 from tiktok_stats import TikTokStats
 from viewers import Viewers, duration, key_of
 from twitch_live import TwitchLive
 from tts import VOICE_RE, Speaker
 
-VERSION = "3.4"
+VERSION = "3.5"
 
 BASE = Path(__file__).parent
 STATIC = BASE / "static"
@@ -237,6 +238,7 @@ SCHEMA = {
     "tiktok_goals":         (dict,  {}),          # {"likes": [{"at", "do", "text", "video", "key", "prize", "command"}], "shares": [...]}
     "tiktok_goal_volume":   (float, 0.6),         # a goal's video
     "tiktok_share_on":      (bool,  False),       # a card when someone shares the live
+    "viewers_on":           (bool,  False),       # keep a list of who came to each Twitch stream (only for you)
     "tiktok_cards_place":   (str,   "bottom"),    # the small cards: shares, welcome back, streaks, watch time
     "tiktok_cards_colors":  (bool,  True),        # a different colour for each card (off: one per kind)
     "tiktok_overlay_scale": (float, 1.0),         # /tiktok/overlay, the TikTok cards' own page
@@ -1699,7 +1701,58 @@ async def twitch_event(kind, d):
 
 rec = wrapped.Recorder(S, CONFIG / "wrapped.db", lambda: credits_ignored(S["credits_ignore"]))
 twitch_live = TwitchLive(S, CONFIG / "twitch_login.json", lambda kind, d: twitch_event(kind, d),
-                         on_raw=lambda kind, ev: rec.record("twitch", kind, ev))
+                         on_raw=lambda kind, ev: twitch_raw(kind, ev))
+
+
+def twitch_raw(kind, ev):
+    """Every event as Twitch sent it: for Wrapped, and who chatted for the viewer list."""
+    rec.record("twitch", kind, ev)
+    here = ev.get("source_broadcaster_user_id") in (None, "", ev.get("broadcaster_user_id"))     # not a shared chat's other channel
+    if kind == "channel.chat.message" and here and S["viewers_on"]:
+        try:
+            guests.chatted(str(ev.get("chatter_user_id") or ""), ev.get("chatter_user_login") or "", ev.get("chatter_user_name") or "",
+                           str(ev.get("broadcaster_user_id") or ""))
+        except sqlite3.Error as e:                  # never in the way of the alerts
+            log.warning("viewer list: %s", e)
+
+
+def wrapped_off():
+    """The Twitch ids of people who typed !wrapped off: they aren't on the viewer list either."""
+    path = CONFIG / "wrapped.db"
+    if not path.exists():
+        return set()
+    try:
+        db = rec.db or sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True)
+        try:
+            return {str(k) for k, in db.execute("SELECT key FROM people WHERE platform = 'twitch' AND off = 1")}
+        finally:
+            if db is not rec.db:
+                db.close()
+    except sqlite3.Error:
+        return set()
+
+
+guests = Guests(CONFIG / "viewers.db", lambda: credits_ignored(S["credits_ignore"]), wrapped_off)
+
+
+async def guests_ticker():
+    """Once a minute: who's in Twitch chat."""
+    while True:
+        await guests_look()
+        await asyncio.sleep(60)
+
+
+async def guests_look():
+    auth = twitch_live.auth
+    if not (S["viewers_on"] and auth and S["twitch_client_id"]):
+        guests.stream = 0
+        return
+    try:
+        await guests.look(twitch_live.get, str(auth["user_id"]), twitch_live.status()["chatters"])
+        guests.trouble = ""
+    except Exception as e:
+        guests.trouble = f"{type(e).__name__}: {e}"[:200]
+        log.warning("viewer list: %s", guests.trouble)
 brb = BRB(S)
 TIKTOK_SLACK = 4            # seconds more on timed BRB rounds while TikTok LIVE is on: its chat comes a few seconds late
 BRB_SHOWN = {"tv": False}
@@ -3316,6 +3369,41 @@ TIKTOK_TEST_LIKERS = ["DanceQueen", "PixelPanda", "LuckyLuna", "NightOwlTV", "Su
 TIKTOK_TEST_GIFTS = {"small": ("Rose", 1, 5), "medium": ("Doughnut", 30, 4), "big": ("Lion", 29999, 1)}
 
 
+async def api_guests(request):
+    """The viewer list: GET ?stream=id (the newest without it). POST {id, visited: true|false}, {id, hidden: true|false} or {erase: true}."""
+    if request.method == "POST":
+        try:
+            body = await request.json()
+            if body.get("erase") is True:
+                guests.erase()
+                return web.json_response({"ok": True})
+            what = "visited" if "visited" in body else "hidden"
+            return web.json_response({"ok": guests.mark(str(body["id"]), what, body[what] is True)})
+        except (ValueError, KeyError, TypeError, AttributeError):
+            raise web.HTTPBadRequest(text="{id, visited}, {id, hidden} or {erase: true}")
+    tw = twitch_live.status()
+    out = {"on": S["viewers_on"], "connected": bool(twitch_live.auth), "chatters": tw["chatters"], "trouble": guests.trouble,
+           "live": bool(guests.stream), "stream": 0, "streams": [], "people": [], "live_known": False}
+    if not S["viewers_on"] and not guests.path.exists():
+        return web.json_response(out)
+    out["streams"] = guests.streams()
+    if not out["streams"]:
+        return web.json_response(out)
+    asked = request.query.get("stream", "")
+    out["stream"] = next((s["id"] for s in out["streams"] if str(s["id"]) == asked), out["streams"][0]["id"])
+    people = guests.people(out["stream"])
+    if twitch_live.auth:
+        try:
+            live = await guests.who_is_live(twitch_live.get, [p["id"] for p in people if p["streams"] and not p["hidden"]])
+            for p in people:
+                p["live"] = live.get(p["id"])
+            out["live_known"] = True
+        except Exception as e:
+            log.warning("viewer list: couldn't see who's live: %s", e)
+    out["people"] = [{**p, "time": duration(p["secs"])} for p in people]
+    return web.json_response(out)
+
+
 async def api_viewers(request):
     """The viewer list: GET ?q=name. POST {key, hours} corrects someone's watch time, {key, remove: true} forgets them."""
     if request.method == "POST":
@@ -3561,6 +3649,7 @@ async def on_startup(app):
     wrapped_sync()
     app["wrapped"] = asyncio.create_task(wrapped_ticker())
     app["roulette"] = asyncio.create_task(roulette_ticker())
+    app["guests"] = asyncio.create_task(guests_ticker())
     log.info("Vibe TV v%s on :%d (twitch api: %s, logo: %s, admin password: %s)",
              VERSION, PORT, tv.twitch.enabled, logo_url() or "none", "on" if ADMIN_PASSWORD else "off")
 
@@ -3574,10 +3663,12 @@ async def on_cleanup(app):
     app["brb_physics"].cancel()
     app["wrapped"].cancel()
     app["roulette"].cancel()
+    app["guests"].cancel()
     await tiktok.stop()
     await twitch_live.stop()
     rec.close()
     crowd.close()
+    guests.close()
     tiktok.config = None
     await tv.session.close()
 
@@ -3643,6 +3734,8 @@ def make_app():
     app.router.add_post("/api/test/lights", api_test_lights)
     app.router.add_post("/api/test/twitch", api_test_twitch)
     app.router.add_post("/api/test/tiktok", api_test_tiktok)
+    app.router.add_get("/api/viewers", api_guests)
+    app.router.add_post("/api/viewers", api_guests)
     app.router.add_get("/api/tiktok/viewers", api_viewers)
     app.router.add_post("/api/tiktok/viewers", api_viewers)
     app.router.add_get("/api/mixitup/commands", api_mixitup_commands)
