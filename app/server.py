@@ -43,7 +43,7 @@ import shutil
 import sqlite3
 import time
 from pathlib import Path
-from urllib.parse import quote, unquote
+from urllib.parse import quote, unquote, urlsplit
 
 import aiohttp
 from aiohttp import web
@@ -63,7 +63,7 @@ from viewers import Viewers, duration, key_of
 from twitch_live import TwitchLive
 from tts import VOICE_RE, Speaker
 
-VERSION = "3.5"
+VERSION = "3.6"
 
 BASE = Path(__file__).parent
 STATIC = BASE / "static"
@@ -239,6 +239,10 @@ SCHEMA = {
     "tiktok_goal_volume":   (float, 0.6),         # a goal's video
     "tiktok_share_on":      (bool,  False),       # a card when someone shares the live
     "viewers_on":           (bool,  False),       # keep a list of who came to each Twitch stream (only for you)
+    "tiktok_curtain_follow": (bool, False),       # TikTok follows: their picture on the Govee curtain
+    "tiktok_curtain_sub":   (bool,  False),
+    "tiktok_curtain_gift":  (bool,  False),       # gifts big enough for an alert (tiktok_min_coins)
+    "tiktok_curtain_url":   (str,   ""),          # like roulette_curtain_url; empty = the same address
     "tiktok_cards_place":   (str,   "bottom"),    # the small cards: shares, welcome back, streaks, watch time
     "tiktok_cards_colors":  (bool,  True),        # a different colour for each card (off: one per kind)
     "tiktok_overlay_scale": (float, 1.0),         # /tiktok/overlay, the TikTok cards' own page
@@ -711,8 +715,10 @@ class Settings:
             if key == "roulette_command" and val and not mixitup.ID_RE.match(val):
                 errors.append("roulette_command: pick a MixItUp command")
                 continue
-            if key == "roulette_curtain_url" and val and not (re.match(r"https?://[^\s]+$", val) and "{avatar}" in val):
-                errors.append("roulette_curtain_url: an address with {avatar} in it")
+            if key in ("roulette_curtain_url", "tiktok_curtain_url"):
+                val = val.strip().replace("$tiktokavatar", "{avatar}")          # MixItUp's name for it
+            if key in ("roulette_curtain_url", "tiktok_curtain_url") and val and not (re.match(r"https?://[^\s]+$", val) and "{avatar}" in val):
+                errors.append(f"{key}: an address with {{avatar}} in it")
                 continue
             if key == "mixitup_url" and val and not mixitup.URL_RE.match(val.strip()):
                 errors.append("mixitup_url: an address like http://192.168.1.20:8912")
@@ -1830,11 +1836,71 @@ def hook_up():
     brb.on_recap = lambda recap, painting: rec.record("brb", recap, painting)
 
 
+CURTAIN = {"queue": collections.deque(maxlen=5), "task": None}      # pictures waiting for the curtain; in a rush the oldest are dropped
+CURTAIN_SECONDS = 8                                     # how long the controller shows one, unless the address says
+
+
+def curtain_address():
+    return S["tiktok_curtain_url"] or S["roulette_curtain_url"]
+
+
+def curtain_url(template, avatar):
+    return template.replace("{avatar}", quote(avatar, safe=""))
+
+
+def curtain_picture(avatar):
+    """Someone's picture on the Govee curtain, in turn: each gets its time."""
+    if not curtain_address() or not (avatar or "").startswith("http"):
+        return False
+    CURTAIN["queue"].append(avatar)
+    if not CURTAIN["task"] or CURTAIN["task"].done():
+        CURTAIN["task"] = asyncio.get_running_loop().create_task(curtain_worker())
+    return True
+
+
+async def curtain_worker():
+    while CURTAIN["queue"]:
+        template = curtain_address()
+        await tv.call_url(curtain_url(template, CURTAIN["queue"].popleft()))
+        secs = re.search(r"[?&]seconds=(\d+(?:\.\d+)?)", template)
+        await asyncio.sleep(min(60.0, float(secs[1])) if secs else CURTAIN_SECONDS)
+
+
+def tiktok_command(kind, who, **details):
+    """Something happened on TikTok: their picture on the curtain, and the MixItUp command."""
+    if kind in ("follow", "sub", "gift") and S["tiktok_curtain_" + kind] and (kind != "gift" or details.get("coins", 0) >= S["tiktok_min_coins"]):
+        curtain_picture(who.get("avatar"))
+    return mixit.trigger(kind, who, **details)
+
+
+async def test_curtain():
+    """Your own Twitch picture on the curtain. (worked, what to say)"""
+    template = curtain_address()
+    if not template:
+        return False, "Enter the curtain's address first, then save"
+    if not twitch_live.auth:
+        return False, "The test shows your Twitch picture, so connect Twitch first"
+    try:
+        me = (await twitch_live.get("users", {"id": twitch_live.auth["user_id"]}))["data"][0]["profile_image_url"]
+    except Exception as e:
+        return False, f"Couldn't get your Twitch picture: {e.__class__.__name__}"
+    result = await tv.call_url(curtain_url(template, me))
+    if result.startswith("failed"):
+        host = urlsplit(template).hostname
+        return False, (f"Nothing answered at that address. localhost means the machine Vibe TV runs on: use your PC's own address if that's another one"
+                       if host in ("localhost", "127.0.0.1") else
+                       "Nothing answered. Is Govee Light Controller open, with Accept requests from my network on?")
+    code, _, said = result.partition(" ")
+    if int(code) >= 400:
+        return False, f"The controller said no: {said or code}"
+    return True, "Sent your Twitch picture. It takes a few seconds to show"
+
+
 hook_up()
 mixit = mixitup.MixItUp(S, lambda: tv.session)
 tiktok = TikTokWatcher(S, lambda ev: tv.dispatch(ev, limit=True),
                        chat=lambda who, text: tiktok_chat(who, text),
-                       stats=tiktok_stats, command=lambda *a, **k: mixit.trigger(*a, **k),
+                       stats=tiktok_stats, command=lambda *a, **k: tiktok_command(*a, **k),
                        record=lambda *a, **k: rec.record("tiktok", *a, **k),
                        liked=lambda who, before, after: liked(who, before, after),
                        gifted=lambda *a: gifted(*a),
@@ -1955,7 +2021,7 @@ async def roulette_won(data):
     if S["roulette_lights"] and S["govee_color_url"]:
         jobs.append(roulette_lights(p["color"]))
     if S["roulette_curtain_url"] and p.get("avatar", "").startswith("http"):
-        jobs.append(tv.call_url(S["roulette_curtain_url"].replace("{avatar}", quote(p["avatar"], safe=""))))
+        jobs.append(tv.call_url(curtain_url(S["roulette_curtain_url"], p["avatar"])))
     await asyncio.gather(*jobs, return_exceptions=True)
 
 
@@ -3434,6 +3500,9 @@ async def api_test_tiktok(request):
     Test gifts and likes add to the real widget counts (Reset clears them).
     Like the real thing, it also runs the MixItUp command chosen for it."""
     kind = request.query.get("kind", "gift")
+    if kind == "curtain":
+        ok, result = await test_curtain()
+        return web.json_response({"ok": ok, "result": result})
     if kind == "gift_streak":
         later(test_streak())
         return web.json_response({"ok": True, "result": playing("A Rose combo, ×25")})

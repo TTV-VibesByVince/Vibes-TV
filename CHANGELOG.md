@@ -4,6 +4,14 @@ What changed in each version of Vibe TV. The version is shown at the top of
 the settings page. MixItUp URLs that worked in an earlier version keep
 working in later ones.
 
+## 3.6 (2026-12-30)
+
+- **TikTok pictures on your Govee curtain, without MixItUp.** When someone
+  follows, subscribes or sends a gift on your TikTok LIVE, Vibe TV can show their
+  profile picture on the curtain light itself. Pick which ones on the TikTok LIVE
+  page. It uses the curtain address from the Roulette page unless you give it
+  another. All off until you switch them on.
+
 ## 3.5 (2026-12-29)
 
 - **See who came to your Twitch streams, lurkers too.** The new **Viewers** page

@@ -73,7 +73,7 @@ def srv(monkeypatch):
     monkeypatch.setattr(server, "tiktok", server.TikTokWatcher(
         server.S, lambda ev: server.tv.dispatch(ev, limit=True),
         chat=lambda who, text: server.tiktok_chat(who, text),
-        stats=server.tiktok_stats, command=lambda *a, **k: server.mixit.trigger(*a, **k),
+        stats=server.tiktok_stats, command=lambda *a, **k: server.tiktok_command(*a, **k),
         record=lambda *a, **k: server.rec.record("tiktok", *a, **k),
         liked=lambda who, before, after: server.liked(who, before, after),
         gifted=lambda *a: server.gifted(*a),
@@ -87,6 +87,8 @@ def srv(monkeypatch):
     (server.CONFIG / "tiktok_viewers.db").unlink(missing_ok=True)
     monkeypatch.setattr(server, "crowd", server.Viewers(server.CONFIG / "tiktok_viewers.db"))
     server.CARDS["queue"].clear()
+    server.CURTAIN["queue"].clear()
+    server.CURTAIN["task"] = None
     server.CARDS["watch"].clear()
     server.CARDS["task"] = None
     server.STREAKS.clear()
