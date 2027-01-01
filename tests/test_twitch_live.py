@@ -51,15 +51,15 @@ def test_chat_badges():
 def test_chat_notifications():
     t = tl.translate
     assert t("channel.chat.notification", notice("sub", sub={"sub_tier": "2000", "is_prime": False}))[0] == \
-        ("sub", {"user": {"login": "fan", "name": "Fan", "avatar": ""}, "tier": "2000"})
+        ("sub", {"user": {"login": "fan", "name": "Fan", "avatar": ""}, "user_id": "8", "tier": "2000"})
     assert t("channel.chat.notification", notice("sub", sub={"sub_tier": "1000", "is_prime": True}))[0][1]["tier"] == "prime"
     assert t("channel.chat.notification", notice("resub", resub={"cumulative_months": 14, "sub_tier": "1000"}))[0][1]["months"] == 14
     gift = t("channel.chat.notification", notice("sub_gift", "santa", sub_gift={"recipient_user_login": "elf", "recipient_user_name": "Elf"}))
-    assert gift == [("gift", {"user": {"login": "santa", "name": "Santa", "avatar": ""},
+    assert gift == [("gift", {"user": {"login": "santa", "name": "Santa", "avatar": ""}, "user_id": "8", "bomb": False,
                               "recipient": {"login": "elf", "name": "Elf", "avatar": ""}, "count": 1, "tier": None})]
     anon = notice("sub_gift", sub_gift={"recipient_user_login": "elf"}, chatter_is_anonymous=True)
     assert t("channel.chat.notification", anon)[0][1]["user"]["login"] == "anonymous"
-    assert t("channel.chat.notification", notice("community_sub_gift", "santa", community_sub_gift={"total": 5, "sub_tier": "1000"})) ==         [("gift_bomb", {"user": {"login": "santa", "name": "Santa", "avatar": ""}, "count": 5, "tier": "1000"})]
+    assert t("channel.chat.notification", notice("community_sub_gift", "santa", community_sub_gift={"total": 5, "sub_tier": "1000"})) ==         [("gift_bomb", {"user": {"login": "santa", "name": "Santa", "avatar": ""}, "user_id": "8", "count": 5, "tier": "1000"})]
     assert t("channel.chat.notification", notice("modiversary", "modone", modiversary={"months": 24}))[0] ==         ("modiversary", {"user": {"login": "modone", "name": "Modone", "avatar": ""}, "months": 24})
     resub = notice("resub", resub={"cumulative_months": 3, "sub_tier": "1000"}, message={"text": "love it"})
     assert t("channel.chat.notification", resub)[0][1]["message"] == "love it"

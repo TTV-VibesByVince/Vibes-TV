@@ -4,6 +4,25 @@ What changed in each version of Vibe TV. The version is shown at the top of
 the settings page. MixItUp URLs that worked in an earlier version keep
 working in later ones.
 
+## 3.7 (2026-12-31)
+
+- **Star Jar: a glowing star on your stream for every sub.** Subs and resubs get
+  a star with their name on it, and gifters get one for each sub they gift. Tier
+  2 stars are bigger and brighter, and Tier 3 stars have a rainbow aura. Every
+  star shows, however many there are.
+- **Draw a winner** with `!drawstar`, empty the jar with `!clearstars`, and bring
+  it back with `!undostars` if that was a mistake. The last 6 jars are kept.
+- **Icons that change by date:** hearts in February, clovers in March,
+  jack-o'-lanterns and ghosts in October, snowflakes, snowmen and trees in
+  December. Change the dates, or use your own pictures.
+- It's on the new **Star Jar** page, and off until you switch it on. See
+  [docs/starjar.md](docs/starjar.md).
+- **Who came with a raid**, on the Viewers page. A new **Raids** list shows each
+  raid with the people who showed up right after it. Twitch doesn't say who came
+  with one, so it's a good guess, and the page says "probably".
+- Fixed: with the viewer list or a like goal on the page, some settings could
+  stop loading, like the TikTok gift effects.
+
 ## 3.6 (2026-12-30)
 
 - **TikTok pictures on your Govee curtain, without MixItUp.** When someone

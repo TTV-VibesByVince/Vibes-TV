@@ -24,6 +24,9 @@ Pick a stream at the top. Then:
   channel.
 - **Visited** lasts until they come to another of your streams. Then they're
   back under To visit, with when you last dropped in.
+- **Raids** shows each raid of that stream with the people who probably came with
+  it. In the other lists they have a small note, and whoever led the raid has
+  **RAIDED YOU**.
 - **✕** hides someone: a bot, or anyone you don't want listed. Known bots and
   the Credits page's "never" list are left out already.
 
@@ -38,6 +41,11 @@ It refreshes every minute while the page is open.
 - **Twitch doesn't say who's a streamer.** Here that's anyone who is an
   affiliate or partner, or whose channel has ever had a category or a title. When
   they last streamed comes from their saved streams, which many people don't keep.
+- **Twitch doesn't say who came with a raid.** Here that's anyone who hadn't been
+  there that stream and showed up within 4 minutes after it. So a regular who
+  happens to arrive right then is counted too, and a raider who never connects to
+  chat isn't. Who led the raid is always right. If Vibe TV had only just started
+  looking when the raid came, it says it can't tell.
 - **Twitch only.** TikTok doesn't say who streams.
 
 ## Where it's kept

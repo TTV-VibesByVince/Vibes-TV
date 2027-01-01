@@ -97,22 +97,23 @@ def translate(sub_type, ev):
     elif sub_type == "channel.chat.notification":
         kind = ev.get("notice_type")
         anon = ev.get("chatter_is_anonymous")
+        uid = "" if anon else ev.get("chatter_user_id") or ""
         who = person("anonymous", "An anonymous gifter") if anon else \
             person(ev.get("chatter_user_login") or ev.get("chatter_user_name"), ev.get("chatter_user_name"))
         if kind == "sub":
             sub = ev.get("sub") or {}
-            out.append(("sub", {"user": who, "tier": "prime" if sub.get("is_prime") else sub.get("sub_tier")}))
+            out.append(("sub", {"user": who, "user_id": uid, "tier": "prime" if sub.get("is_prime") else sub.get("sub_tier")}))
         elif kind == "resub":
             resub = ev.get("resub") or {}
-            out.append(("resub", {"user": who, "months": resub.get("cumulative_months"), "message": text,
+            out.append(("resub", {"user": who, "user_id": uid, "months": resub.get("cumulative_months"), "message": text,
                                   "tier": "prime" if resub.get("is_prime") else resub.get("sub_tier")}))
         elif kind == "sub_gift":
             g = ev.get("sub_gift") or {}
-            out.append(("gift", {"user": who, "recipient": person(g.get("recipient_user_login"), g.get("recipient_user_name")),
+            out.append(("gift", {"user": who, "user_id": uid, "bomb": bool(g.get("community_gift_id")), "recipient": person(g.get("recipient_user_login"), g.get("recipient_user_name")),
                                  "count": 1, "tier": g.get("sub_tier")}))
         elif kind == "community_sub_gift":         # a gift bomb: the total first, each recipient as its own sub_gift
             c = ev.get("community_sub_gift") or {}
-            out.append(("gift_bomb", {"user": who, "count": c.get("total") or 1, "tier": c.get("sub_tier")}))
+            out.append(("gift_bomb", {"user": who, "user_id": uid, "count": c.get("total") or 1, "tier": c.get("sub_tier")}))
         elif kind == "raid":
             r = ev.get("raid") or {}
             out.append(("raid", {"user": person(r.get("user_login"), r.get("user_name"), r.get("profile_image_url")),
