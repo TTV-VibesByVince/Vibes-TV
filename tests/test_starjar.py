@@ -268,3 +268,10 @@ def test_saved_file_is_plain(jar):
 async def test_a_backup_without_its_sounds_still_restores(srv, client):
     r = await client.post("/api/restore", json={"vibe_tv_backup": 1, "settings": {"starjar_on": True, "starjar_riser": "gone.mp3"}})
     assert (await r.json())["ok"] and srv.S["starjar_on"] and srv.S["starjar_riser"] == ""
+
+
+def test_the_two_date_lists_on_the_settings_page_stay_apart(srv):
+    """3.7: both lists use .sched-row, and the themes' one picked up the stars' dates, so nothing could be saved."""
+    page = (srv.STATIC / "admin.html").read_text("utf-8")
+    assert 'document.querySelectorAll(".sched-row")' not in page
+    assert '$("sched").querySelectorAll(".sched-row")' in page and '$("sjSched").querySelectorAll(".sched-row")' in page

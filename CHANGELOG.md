@@ -4,6 +4,11 @@ What changed in each version of Vibe TV. The version is shown at the top of
 the settings page. MixItUp URLs that worked in an earlier version keep
 working in later ones.
 
+## 3.7.2 (2026-12-31)
+
+- Fixed: settings couldn't be saved ("theme_schedule #1: needs a theme and dates
+  as MM-DD"). The icon dates on the Stars page were read as theme dates.
+
 ## 3.7.1 (2026-12-31)
 
 - The Star Jar is now just called **Stars**. Its own address is `/stars`; the old
