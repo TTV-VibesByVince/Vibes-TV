@@ -68,6 +68,9 @@ def srv(monkeypatch):
     monkeypatch.setattr(server, "game", server.rl_game.Roulette(server.S, lambda kind, data: server.roulette_event(kind, data)))
     server.ROULETTE_WINNERS.clear()
     server.ROULETTE_LOG.unlink(missing_ok=True)
+    (server.CONFIG / "starjar.json").unlink(missing_ok=True)
+    monkeypatch.setattr(server, "jar", server.starjar.StarJar(server.CONFIG / "starjar.json"))
+    server.JAR.update(busy=0.0, asked=-99.0)
     server.hook_up()
     monkeypatch.setattr(server, "mixit", server.mixitup.MixItUp(server.S, lambda: server.tv.session))
     monkeypatch.setattr(server, "tiktok", server.TikTokWatcher(

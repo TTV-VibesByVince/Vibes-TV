@@ -7,7 +7,7 @@
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="icon" href="/static/icon/icon.svg" type="image/svg+xml">
 <link href="/static/fonts/fonts.css?v=3.0" rel="stylesheet">
-<link href="/static/shared.css?v=3.6" rel="stylesheet">
+<link href="/static/shared.css?v=3.7" rel="stylesheet">
 <style>
   /* The stream overlay: an OBS Browser Source (1920x1080, or 1080x1920 for a
      vertical scene). Fully transparent
@@ -249,10 +249,11 @@
 <div id="stage"></div>
 </div></div>
 
-<script src="/static/shared.js?v=3.6"></script>
-<script src="/static/vibesmas.js?v=3.6"></script>
-<script src="/static/roulette.js?v=3.6"></script>
-<script src="/static/moments.js?v=3.6"></script>
+<script src="/static/shared.js?v=3.7"></script>
+<script src="/static/vibesmas.js?v=3.7"></script>
+<script src="/static/roulette.js?v=3.7"></script>
+<script src="/static/starjar.js?v=3.7"></script>
+<script src="/static/moments.js?v=3.7"></script>
 <script>
 const stage = $("stage");
 /* ── a tall canvas: where things go, and shrinking when it's crowded ── */
@@ -602,6 +603,7 @@ addEventListener("message", e => {
 });
 function endBig() { if (bigOn) { toBig({ type: "logo" }); bigOn = false; } }
 
+if (!TIKTOK) StarJar.mount(document.body, { muted: PREVIEW, lite: LITE });      // behind everything else
 if (!TIKTOK) Roulette.mount(slot("colmid"), { muted: PREVIEW, lite: LITE });
 const shorter = ev => ({ ...ev, seconds: Math.min(ev.seconds || 6, 4.5) });     // big moments cover more of a tall stream
 openSocket(TIKTOK ? "tiktok_overlay" : "overlay", ev => {
@@ -630,6 +632,7 @@ openSocket(TIKTOK ? "tiktok_overlay" : "overlay", ev => {
     Vibesmas.hype(document.body, ev, { clear: true, muted: PREVIEW, lite: LITE, onDone: () => document.body.classList.remove("vxhype") });
   }
   else if (ev.type === "hype") showHype(ev);
+  else if (ev.type === "starjar" || ev.type === "starjar_do") StarJar.update(ev);             // a star for every sub (starjar.js)
   else if (ev.type === "roulette") Roulette.update(ev);       // the giveaway, in the middle (roulette.js)
   else if (ev.type === "like_moment") Moments.like(document.body, ev, { muted: PREVIEW, lite: LITE });   // a TikTok viewer's likes (moments.js)
   else if (ev.type === "gift_fx") Moments.gift(document.body, ev, { muted: PREVIEW, lite: LITE });        // a TikTok gift's effect

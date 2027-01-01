@@ -55,6 +55,7 @@ import vibesmas
 import mixitup
 import wrapped
 import roulette as rl_game
+import starjar
 from tiktok import TikTokWatcher
 from guests import Guests
 from session import SECTIONS as CREDIT_SECTIONS, Session
@@ -63,7 +64,7 @@ from viewers import Viewers, duration, key_of
 from twitch_live import TwitchLive
 from tts import VOICE_RE, Speaker
 
-VERSION = "3.6"
+VERSION = "3.7"
 
 BASE = Path(__file__).parent
 STATIC = BASE / "static"
@@ -107,6 +108,7 @@ STREAK_GAP = 0.15           # seconds: a fast combo updates the counter at most 
 STREAKS = {}                # (user, gift) -> when its counter last went out
 GIFTS_SEEN_MAX = 400
 IMAGE_EXT = {".png", ".jpg", ".jpeg", ".gif", ".webp"}
+AUDIO_EXT = {".mp3", ".ogg", ".wav", ".m4a"}        # the Star Jar's own sounds
 MAX_UPLOAD = 1024 * 1024 * 1024  # 1 GB
 
 log = logging.getLogger("vibe-tv")
@@ -318,6 +320,24 @@ SCHEMA = {
     "roulette_curtain_url": (str,   ""),          # Govee curtain picture, e.g. http://<pc>:8765/gif/avatar?url={avatar}&seconds=20
     "roulette_command":     (str,   ""),          # a MixItUp command to run on each win
     "roulette_scale":       (float, 1.0),
+    # Star Jar: a star for every sub (starjar.py), on the stream overlay
+    "starjar_on":           (bool,  False),       # count the subs and listen for the commands
+    "starjar_overlay":      (bool,  True),        # on the stream overlay (off: only on /starjar, its own source)
+    "starjar_tiktok":       (bool,  False),       # TikTok subscribers get a star too
+    "starjar_secs":         (float, 6.0),         # how long the stars stay up after a sub or !showstars
+    "starjar_always":       (bool,  False),       # ... or never leave
+    "starjar_style":        (str,   "full"),      # full | both (dark inside, bright edge) | hollow
+    "starjar_aura":         (float, 1.0),         # the ribbons around a Tier 3 star (0 = none)
+    "starjar_names":        (bool,  True),
+    "starjar_icons":        (str,   "stars"),     # starjar.SETS, when no dates below match
+    "starjar_schedule":     (list,  [{"set": "hearts", "from": "02-01", "to": "02-29"}, {"set": "clovers", "from": "03-01", "to": "03-31"},
+                                     {"set": "spooky", "from": "10-01", "to": "10-31"}, {"set": "winter", "from": "12-01", "to": "12-31"}]),
+    "starjar_mine":         (list,  []),          # your own icons: pictures in the media folder
+    "starjar_sound":        (bool,  True),
+    "starjar_volume":       (float, 60.0),
+    "starjar_riser":        (str,   ""),          # your own sounds, in the media folder (empty = Vibe TV's)
+    "starjar_fanfare":      (str,   ""),
+    "starjar_command":      (str,   ""),          # a MixItUp command to run on each win
 }
 SECRET_KEYS = {"twitch_client_secret", "tiktok_sign_key"}
 TIKTOK_USER_RE = re.compile(r"^[A-Za-z0-9._]{2,24}$")
@@ -333,6 +353,7 @@ LIMITS = {"card_seconds": (2, 60), "raid_seconds": (4, 60),
           "tiktok_cmds_opacity": (0, 1),
           "roulette_lobby": (10, 600), "roulette_min": (1, 100), "roulette_claim": (0, 600), "roulette_skip": (0, 10),
           "roulette_follow_days": (0, 365), "roulette_big": (0, 1000), "roulette_scale": (0.4, 2.5),
+          "starjar_secs": (3, 60), "starjar_aura": (0, 2), "starjar_volume": (0, 100),
           "tiktok_min_coins": (0, 1000000), "tiktok_command_gift_coins": (0, 1000000),
           "tts_rate": (-50, 100), "tts_volume": (0, 1), "tts_max_chars": (20, 300), "tts_cooldown": (0, 600), "tts_max_age": (5, 120),
           "tiktok_widget_count": (1, 10), "tiktok_widget_scale": (0.5, 2), "tiktok_widget_opacity": (0.2, 1),
@@ -438,7 +459,7 @@ def from_twitch(kind):
     return S["alert_sources"].get(SOURCE_KEY.get(kind, kind)) == "twitch"
 SCREENS = ("tv", "overlay")
 TIKTOK_OVERLAY = "tiktok_overlay"           # /tiktok/overlay: everything that's only for a TikTok LIVE (3.3)
-WIDGET_SCREENS = ("tiktok", TIKTOK_OVERLAY, "credits", "brb", "roulette")      # pages that listen but have no alert queue
+WIDGET_SCREENS = ("tiktok", TIKTOK_OVERLAY, "credits", "brb", "roulette", "starjar")      # pages that listen but have no alert queue
 # Where each kind of alert plays. Subs and resubs share "sub".
 ROUTE_EVENTS = ["shoutout", "raid", "follow", "sub", "bits", "gift", "streak", "modiversary",
                 "gigantify", "message", "welcome", "hype", "tiktok_gift", "tts"]
@@ -568,6 +589,21 @@ def _check_dict(key, val):
                 return None, f"theme_schedule #{i}: needs a theme and dates as MM-DD"
             out.append({"theme": t, "from": a, "to": b})
         return out, None
+    if key == "starjar_schedule":
+        if not isinstance(val, list) or len(val) > 24:
+            return None, "starjar_schedule: a list of up to 24 entries"
+        out = []
+        for i, e in enumerate(val, 1):
+            e = e if isinstance(e, dict) else {}
+            icons, a, b = e.get("set"), str(e.get("from", "")), str(e.get("to", ""))
+            if icons not in starjar.SETS or not MMDD_RE.match(a) or not MMDD_RE.match(b):
+                return None, f"starjar_schedule #{i}: needs icons and dates as MM-DD"
+            out.append({"set": icons, "from": a, "to": b})
+        return out, None
+    if key == "starjar_mine":
+        if not isinstance(val, list) or len(val) > 8:
+            return None, "starjar_mine: up to 8 pictures"
+        return [str(v) for v in val if media_path(str(v)) and Path(str(v)).suffix.lower() in IMAGE_EXT], None     # a deleted one just goes
     return None, f"{key}: unsupported"
 
 
@@ -639,7 +675,7 @@ class Settings:
             if key == "theme" and val not in THEMES:
                 errors.append("theme: unknown theme")
                 continue
-            if key == "logo" and val and not media_path(val):
+            if key == "logo" and val and not (media_path(val) and Path(val).suffix.lower() not in AUDIO_EXT):
                 errors.append("logo: no such file in the media folder")
                 continue
             if key.startswith("govee_") and val and not val.startswith(("http://", "https://")):
@@ -712,6 +748,18 @@ class Settings:
             if key in ("roulette_start", "roulette_join", "tiktok_watch_command") and not re.fullmatch(r"![a-z0-9_]{1,30}", val.lower()):
                 errors.append(f"{key}: a word starting with !, like !join")
                 continue
+            if key == "starjar_style" and val not in ("full", "both", "hollow"):
+                errors.append("starjar_style: full, both or hollow")
+                continue
+            if key == "starjar_icons" and val not in starjar.SETS:
+                errors.append("starjar_icons: " + ", ".join(starjar.SETS))
+                continue
+            if key in ("starjar_riser", "starjar_fanfare") and val and not (media_path(val) and Path(val).suffix.lower() in AUDIO_EXT):
+                errors.append(f"{key}: pick a sound you uploaded")
+                continue
+            if key == "starjar_command" and val and not mixitup.ID_RE.match(val):
+                errors.append("starjar_command: pick a MixItUp command")
+                continue
             if key == "roulette_command" and val and not mixitup.ID_RE.match(val):
                 errors.append("roulette_command: pick a MixItUp command")
                 continue
@@ -749,7 +797,7 @@ def media_path(name):
     if not name or "/" in name or "\\" in name or name.startswith("."):
         return None
     p = MEDIA / name
-    if p.suffix.lower() not in VIDEO_EXT | IMAGE_EXT or not p.is_file():
+    if p.suffix.lower() not in VIDEO_EXT | IMAGE_EXT | AUDIO_EXT or not p.is_file():
         return None
     return p
 
@@ -1669,8 +1717,10 @@ async def twitch_event(kind, d):
     if from_twitch(kind) and kind in ("shoutout", "raid", "follow", "sub", "resub", "gift", "gift_bomb", "bits",
                                       "streak", "modiversary", "gigantify", "hype"):
         await twitch_alert(kind, d)
+    starjar_sub(kind, d)
     if kind == "chat":
         await roulette_chat("twitch", d)
+        starjar_chat(d)
         if not d.get("shared"):
             await brb_chat(d)
         return
@@ -1870,6 +1920,8 @@ def tiktok_command(kind, who, **details):
     """Something happened on TikTok: their picture on the curtain, and the MixItUp command."""
     if kind in ("follow", "sub", "gift") and S["tiktok_curtain_" + kind] and (kind != "gift" or details.get("coins", 0) >= S["tiktok_min_coins"]):
         curtain_picture(who.get("avatar"))
+    if kind == "sub" and S["starjar_tiktok"] and who.get("user") and who["user"] != "tiktok_tester":
+        starjar_add(who.get("display") or who["user"], "tt:" + who["user"], "tt:" + who["user"].lower(), 1, 1, "subscribed on TikTok")
     return mixit.trigger(kind, who, **details)
 
 
@@ -1966,6 +2018,172 @@ def roulette_event(kind, data):
 
 game = rl_game.Roulette(S, lambda kind, data: roulette_event(kind, data))
 
+# ── the Star Jar: a star for every sub (starjar.py) ──
+jar = starjar.StarJar(CONFIG / "starjar.json")
+JAR = {"busy": 0.0, "asked": -99.0}       # when the draw on screen ends; when chat last used a command
+JAR_DRAW, JAR_REVEAL = 14.5, 5.5        # seconds: a whole draw, and until the winner's name is up
+JAR_COOLDOWN = 8                        # seconds between the commands anyone can use
+
+
+def starjar_look():
+    icons = starjar.active_set(S["starjar_icons"], S["starjar_schedule"], time.strftime("%m-%d"))
+    sound = lambda key: f"/media/{quote(S[key])}" if media_path(S[key]) else ""
+    return {"set": icons, "images": [f"/media/{quote(f)}" for f in S["starjar_mine"] if media_path(f)], "style": S["starjar_style"],
+            "aura": S["starjar_aura"], "names": S["starjar_names"], "secs": S["starjar_secs"], "always": S["starjar_always"],
+            "sound": S["starjar_sound"], "volume": S["starjar_volume"] / 100, "riser": sound("starjar_riser"), "fanfare": sound("starjar_fanfare")}
+
+
+def starjar_message(screen):
+    """Everything a page needs when it opens, or after the settings change."""
+    on = S["starjar_on"] and (screen == "starjar" or S["starjar_overlay"])
+    return {"type": "starjar", "on": on, "look": starjar_look(), "stars": jar.snapshot() if on else []}
+
+
+def starjar_push(do=None, **details):
+    """Tell the pages to play something (do), or just how things are now."""
+    try:
+        loop = asyncio.get_running_loop()
+    except RuntimeError:
+        return
+    msgs = [(screen, {"type": "starjar_do", "do": do, "look": starjar_look(), **details} if do else starjar_message(screen))
+            for screen in ("starjar", "overlay") if not do or screen == "starjar" or S["starjar_overlay"]]
+
+    async def push():
+        for screen, msg in msgs:
+            await tv.broadcast(msg, screen)
+    task = loop.create_task(push())
+    TASKS.add(task)
+    task.add_done_callback(TASKS.discard)
+
+
+def starjar_add(name, login, uid, tier, n, why):
+    if not S["starjar_on"]:
+        return 0
+    new = jar.add(name, login, uid, tier, n)
+    if new:
+        starjar_push("add", stars=[[s["id"], s["name"], s["tier"]] for s in new], name=new[0]["name"], why=why)
+    return len(new)
+
+
+def starjar_sub(kind, d):
+    """A sub, resub or gift straight from Twitch. Gift bombs count once, from their total."""
+    if kind not in ("sub", "resub", "gift", "gift_bomb") or (kind == "gift" and d.get("bomb")):
+        return
+    who = d.get("user") or {}
+    login = who.get("login") or ""
+    name = "Anonymous" if login == starjar.ANONYMOUS else who.get("name") or login
+    tier = {"2": 2, "3": 3}.get(str(d.get("tier") or "")[:1], 1)       # "1000", "2000", "3000", or "prime" (a Tier 1)
+    n = int(d.get("count") or 1) if kind == "gift_bomb" else 1
+    why = {"sub": f"subscribed at Tier {tier}", "resub": f"resubscribed at Tier {tier}",
+           }.get(kind, f"gifted {n} sub{'' if n == 1 else 's'}")
+    starjar_add(name, login, d.get("user_id") or "", tier, n, why)
+
+
+def starjar_draw():
+    """(worked, what to say)"""
+    now = time.monotonic()
+    if now < JAR["busy"]:
+        return False, "A draw is already running"
+    win = jar.draw()
+    if not win:
+        starjar_push("say", name="", why="There are no stars to draw from yet")
+        return False, "There are no stars to draw from yet"
+    JAR["busy"] = now + JAR_DRAW
+    starjar_push("draw", winner=win["star"], name=win["name"], count=win["count"])
+    later(starjar_won(win))
+    return True, f"{win['name']} wins"
+
+
+async def starjar_won(win):
+    await asyncio.sleep(JAR_REVEAL)             # not before the overlay has shown who
+    note_activity("starjar", {"user": {"display_name": win["name"]}, "platform": "tiktok" if win["login"].startswith("tt:") else "twitch",
+                              "count": win["count"], "of": win["of"]})
+    if S["starjar_command"] and mixit.base():
+        mixit.start(S["starjar_command"], "starjar", {"starwinner": win["name"], "starcount": str(win["count"]), "startotal": str(win["of"])}, win["name"])
+
+
+def starjar_clear():
+    n = jar.clear()
+    if n:
+        starjar_push("clear")
+    return n
+
+
+def starjar_undo(at=None):
+    back = jar.undo(at)
+    if back:
+        starjar_push("back", ids=[s["id"] for s in back], stars=jar.snapshot())
+    return len(back)
+
+
+def stars_word(n):
+    return f"{n:,} star{'' if n == 1 else 's'}"
+
+
+def starjar_chat(d):
+    """A Twitch chat message that might be for the jar. d: {user, text, mod, user_id, shared}."""
+    text = (d.get("text") or "").strip()
+    if not S["starjar_on"] or not text.startswith("!") or d.get("shared"):
+        return
+    word, *rest = text.lower().split()
+    who, mod = d["user"], bool(d.get("mod"))
+    if word in ("!drawstar", "!clearstars", "!undostars", "!addstar", "!hidestars"):
+        if not mod and word != "!hidestars":
+            return
+        if word == "!drawstar":
+            starjar_draw()
+        elif word == "!clearstars":
+            starjar_clear()
+        elif word == "!undostars":
+            if not starjar_undo():
+                starjar_push("say", name="", why="Nothing to bring back")
+        elif word == "!hidestars":
+            starjar_push("hide")
+        elif rest and USERNAME_RE.match(rest[0].lstrip("@")):       # !addstar @name [n], or -n to take some away
+            name = text.split()[1].lstrip("@")
+            n = int(rest[1]) if len(rest) > 1 and re.fullmatch(r"-?\d{1,3}", rest[1]) else 1
+            if n > 0:
+                known = next((s["name"] for s in jar.stars if s["login"] == name.lower()), name)
+                starjar_add(known, name, "", 1, n, "")
+            elif n and jar.remove(name, -n):
+                starjar_push()
+        return
+    if word not in ("!showstars", "!starcount", "!starlb"):
+        return
+    now = time.monotonic()
+    if not mod and now < JAR["asked"] + JAR_COOLDOWN:
+        return
+    JAR["asked"] = now
+    if word == "!showstars":
+        starjar_push("show")
+    elif word == "!starlb":
+        starjar_push("board", rows=[[p["name"], p["count"]] for p in jar.people()[:10]], total=len(jar.stars))
+    else:
+        other = rest[0].lstrip("@") if rest else ""
+        n = jar.count(other) if other else jar.count(who.get("login") or "", d.get("user_id") or "")
+        name = next((s["name"] for s in jar.stars if s["login"] == other), other) if other else who.get("name") or who.get("login")
+        starjar_push("say", name=name, why="has " + (stars_word(n) if n else "no stars yet"))
+
+
+def starjar_test(what, n=30, tier=1):
+    """Made-up stars, which never touch the real ones."""
+    a, b = ("Neon", "Pixel", "Lucky", "Cozy", "Retro", "Minty", "Turbo", "Cosmic"), ("Nova", "Panda", "Luna", "Owl", "Queen", "Fox", "Ray", "Rose")
+    people = [x + y for x in a for y in b]
+    stars = [[-i - 1, random.choice(people), random.choices((1, 2, 3), (80, 12, 8))[0]] for i in range(max(1, min(300, n)))]
+    more = {}
+    if what == "draw":
+        w = random.choice(stars)
+        more = {"winner": w[0], "name": w[1], "count": sum(x[1] == w[1] for x in stars)}
+    elif what in ("add", "gift"):
+        new = 5 if what == "gift" else 1
+        more = {"add": [[-1000 - i, "TestViewer", tier] for i in range(new)], "name": "TestViewer",
+                "why": "gifted 5 subs" if what == "gift" else f"subscribed at Tier {tier}"}
+    elif what not in ("show", "clear"):
+        return False
+    starjar_push("test", what=what, stars=stars, **more)
+    return True
+
+
 # ── recent activity, for the Settings home page (since Vibe TV started) ──
 ACTIVITY = collections.deque(maxlen=20)
 
@@ -1983,6 +2201,7 @@ def note_activity(kind, payload):
                   "streak": lambda: f"{payload.get('count') or ''} streams in a row",
                   "tiktok_gift": lambda: f"{(payload.get('gift') or {}).get('name', 'a gift')} ×{payload.get('count') or 1}",
                   "roulette": lambda: payload.get("prize") or "",
+                  "starjar": lambda: f"{n(payload.get('count') or 1)} of {n(payload.get('of') or 1)} stars",
                   }.get(kind, lambda: "")()
         ACTIVITY.appendleft({"kind": kind, "name": user.get("display_name") or user.get("login") or user.get("name") or "Someone",
                              "avatar": user.get("avatar") or "", "platform": payload.get("platform") or "twitch",
@@ -2870,6 +3089,60 @@ async def api_roulette_state(request):
     return web.json_response({"phase": game.phase, "count": len(game.players), "test": game.test, "winners": ROULETTE_WINNERS[:15]})
 
 
+async def starjar_page(request):
+    """/starjar: the Star Jar on its own, for a separate source."""
+    return web.FileResponse(STATIC / "starjar.html", headers={"Cache-Control": "no-cache"})
+
+
+async def api_starjar_state(request):
+    return web.json_response({"total": len(jar.stars), "people": jar.people(), "winners": jar.winners[:15], "twitch": bool(twitch_live.auth),
+                              "cleared": [{"at": c["at"], "count": len(c["stars"])} for c in jar.cleared]})
+
+
+async def api_starjar(request):
+    """The settings page's buttons."""
+    action = request.match_info["action"]
+    body = await request.json() if request.can_read_body else {}
+    if action == "test":
+        try:
+            ok = starjar_test(str(body.get("what")), int(body.get("n") or 30), {2: 2, 3: 3}.get(int(body.get("tier") or 1), 1))
+        except (TypeError, ValueError):
+            ok = False
+        return web.json_response({"ok": ok, "result": "Playing with made-up stars" if ok else "Unknown test"})
+    if not S["starjar_on"]:
+        return web.json_response({"ok": False, "result": "Switch the Star Jar on and save first"})
+    if action == "draw":
+        ok, said = starjar_draw()
+    elif action == "clear":
+        n = starjar_clear()
+        ok, said = bool(n), f"Cleared {stars_word(n)}. A copy is kept, so you can undo it" if n else "The jar is already empty"
+    elif action == "undo":
+        n = starjar_undo(body.get("at"))
+        ok, said = bool(n), f"Brought back {stars_word(n)}" if n else "Nothing to bring back"
+    elif action in ("show", "hide"):
+        starjar_push(action)
+        ok, said = True, "Showing the stars" if action == "show" else "Hidden"
+    elif action == "add":                       # people who already have stars, or one more from the list
+        good, bad = starjar.read_lines(body.get("lines") or "")
+        names = {s["login"]: s["name"] for s in jar.stars}
+        n = sum(len(jar.add(names.get(name.lower(), name), name, "", tier, k)) for name, k, tier in good)
+        starjar_push()
+        ok, said = bool(n), f"Added {stars_word(n)}" if n else "No stars added"
+        if bad:
+            said += f". Couldn't read: {', '.join(bad[:3])}"
+    elif action == "more":                      # the + beside someone
+        star = next((s for s in jar.stars if s["login"] == str(body.get("login") or "")), None)
+        ok, said = bool(star and jar.add(star["name"], star["login"], star["uid"])), "Added 1 star"
+        starjar_push()
+    elif action == "remove":
+        n = jar.remove(str(body.get("login") or ""), 1)
+        starjar_push()
+        ok, said = bool(n), "Took away 1 star" if n else "They have no stars"
+    else:
+        raise web.HTTPNotFound(text="draw, clear, undo, show, hide, add, more, remove or test")
+    return web.json_response({"ok": ok, "result": said})
+
+
 async def overlay_page(request):
     """The transparent stream overlay, for an OBS Browser Source."""
     return web.FileResponse(STATIC / "overlay.html", headers={"Cache-Control": "no-cache"})
@@ -2905,6 +3178,8 @@ async def ws_handler(request):
         await ws.send_str(json.dumps({"type": "brb", "data": brb_snapshot()}))
     if screen in ("overlay", "roulette"):
         await ws.send_str(json.dumps(roulette_message()))
+    if screen in ("overlay", "starjar"):
+        await ws.send_str(json.dumps(starjar_message(screen)))
     if screen == "tv" and BRB_SHOWN["tv"]:
         await ws.send_str(json.dumps({"type": "brb_show", "on": True}))
     if tv.hype and screen in destinations("hype"):     # a screen that (re)connects mid hype train
@@ -3243,10 +3518,10 @@ def list_media():
     active = logo_url().rsplit("/", 1)[-1] if logo_url() else ""
     for p in sorted(MEDIA.iterdir(), key=lambda p: p.name.lower()):
         ext = p.suffix.lower()
-        if p.is_file() and ext in VIDEO_EXT | IMAGE_EXT and not p.name.startswith("."):
+        if p.is_file() and ext in VIDEO_EXT | IMAGE_EXT | AUDIO_EXT and not p.name.startswith("."):
             st = p.stat()
             out.append({"name": p.name, "url": f"/media/{p.name}",
-                        "kind": "image" if ext in IMAGE_EXT else "video",
+                        "kind": "image" if ext in IMAGE_EXT else "audio" if ext in AUDIO_EXT else "video",
                         "size": st.st_size, "modified": int(st.st_mtime),
                         "active": p.name == active})
     return out
@@ -3318,6 +3593,9 @@ async def api_restore(request):
         return web.json_response({"ok": False, "errors": ["Not a Vibe TV backup file"]}, status=400)
     notes = []
     settings = {k: v for k, v in settings.items() if k in SCHEMA}
+    for key in ("starjar_riser", "starjar_fanfare"):     # sounds aren't in a backup: without the file, back to Vibe TV's own
+        if settings.get(key) and not media_path(str(settings[key])):
+            settings[key] = ""
     if settings.get("logo") and not media_path(settings["logo"]):
         notes.append(f"Logo '{settings['logo']}' isn't on this server; upload it, then pick it again.")
         settings.pop("logo")
@@ -3346,6 +3624,8 @@ async def api_settings(request):
         await tv.broadcast({"type": "logo_src", **after})
     tiktok.reconfigure()
     wrapped_sync()
+    if any(str(k).startswith("starjar_") for k in (body if isinstance(body, dict) else {})):
+        starjar_push()
     if "credits_ignore" in (body if isinstance(body, dict) else {}) and session.on_change:
         session.on_change()                     # open credits pages drop anyone just put on the list
     if {"twitch_client_id", "twitch_client_secret"} & set(body if isinstance(body, dict) else {}):
@@ -3369,8 +3649,8 @@ async def api_upload(request):
         raise web.HTTPBadRequest(text="no file")
     # some clients send the name percent-encoded (my%20logo.png)
     name = safe_upload_name(unquote(field.filename))
-    if Path(name).suffix not in VIDEO_EXT | IMAGE_EXT:
-        raise web.HTTPBadRequest(text="Use a video (mp4, webm, mov) or an image (png, jpg, gif, webp)")
+    if Path(name).suffix not in VIDEO_EXT | IMAGE_EXT | AUDIO_EXT:
+        raise web.HTTPBadRequest(text="Use a video (mp4, webm, mov), an image (png, jpg, gif, webp) or a sound (mp3, ogg, wav, m4a)")
     dest = MEDIA / name
     n = 2
     while dest.exists():
@@ -3769,6 +4049,9 @@ def make_app():
     app.router.add_route("*", "/tiktok/reset", tiktok_reset)
     app.router.add_get("/tiktok/{kind}", tiktok_widget)
     app.router.add_get("/roulette", roulette_page)
+    app.router.add_get("/starjar", starjar_page)
+    app.router.add_get("/api/starjar", api_starjar_state)
+    app.router.add_post("/api/starjar/{action}", api_starjar)
     app.router.add_get("/api/roulette", api_roulette_state)
     app.router.add_post("/api/roulette/{action}", api_roulette)
     app.router.add_get("/ws", ws_handler)
