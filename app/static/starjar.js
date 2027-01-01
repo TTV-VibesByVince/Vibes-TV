@@ -1,4 +1,4 @@
-/* Star Jar: a star for every sub. Vibe TV keeps the stars and picks the winner
+/* Stars: one for every sub. Vibe TV keeps the stars and picks the winner
    (starjar.py); this draws them, on a see-through canvas over the whole page.
 
      StarJar.mount(element, { muted, lite })      StarJar.update(message)

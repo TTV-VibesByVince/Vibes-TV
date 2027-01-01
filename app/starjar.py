@@ -1,4 +1,4 @@
-"""Star Jar: one star on the stream for every sub.
+"""Stars: one on the stream for every sub.
 
 A sub or a resub gives that person a star, a gifter gets one for each sub they
 gift. The stars float on the stream overlay, a mod draws a winner with
@@ -46,7 +46,7 @@ class StarJar:
             pass
         except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
             self.stars, self.cleared, self.winners, self.next = [], [], [], 1
-            log.warning("the star jar's file can't be read (%s), starting an empty one", e)
+            log.warning("the stars file can't be read (%s), starting a new one", e)
             try:                                # keep the old one: someone may be able to fix it
                 os.replace(self.path, self.path.with_suffix(".bad"))
             except OSError:
@@ -59,7 +59,7 @@ class StarJar:
             tmp.write_text(json.dumps({"stars": self.stars, "cleared": self.cleared, "winners": self.winners, "next": self.next}), "utf-8")
             os.replace(tmp, self.path)
         except OSError as e:
-            log.warning("couldn't save the star jar: %s", e)
+            log.warning("couldn't save the stars: %s", e)
 
     # ── whose stars ──────────────────────────────────────────────────
     @staticmethod

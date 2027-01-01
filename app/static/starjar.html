@@ -3,18 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Vibe TV Star Jar</title>
+<title>Vibe TV stars</title>
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="icon" href="/static/icon/icon.svg" type="image/svg+xml">
 <style>
-  /* /starjar: the Star Jar on its own, for its own source. The stream overlay
-     already has it; this is the same thing alone. See-through, any shape. */
+  /* /stars: the stars on their own, for their own source. The stream overlay
+     already has them; this is the same thing alone. See-through, any shape. */
   html, body { margin: 0; width: 100%; height: 100%; background: transparent; overflow: hidden; }
 </style>
 </head>
 <body>
-<script src="/static/shared.js?v=3.7"></script>
-<script src="/static/starjar.js?v=3.7"></script>
+<script src="/static/shared.js?v=3.7.1"></script>
+<script src="/static/starjar.js?v=3.7.1"></script>
 <script>
 StarJar.mount(document.body, { muted: PREVIEW, lite: LITE });
 openSocket("starjar", ev => {

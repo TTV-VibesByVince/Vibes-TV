@@ -194,7 +194,8 @@ async def test_overlay_switch_and_own_page(on, client, overlay):
     assert (await ws.receive_json())["type"] == "starjar_do"
     assert await overlay.next("starjar_do", timeout=.3) is None
     await ws.close()
-    assert "starjar.js" in await (await client.get("/starjar")).text()
+    for page in ("/stars", "/starjar"):                         # /starjar: its address in 3.7
+        assert "starjar.js" in await (await client.get(page)).text()
 
 
 async def test_settings_page_buttons(on, client):
