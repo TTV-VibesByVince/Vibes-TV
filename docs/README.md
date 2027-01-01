@@ -14,7 +14,7 @@
 | [Viewers](viewers.md) | Optional: who came to your Twitch streams, lurkers too, and which of them stream |
 | [Wrapped](wrapped.md) | Optional: counts your channel's year, for a Wrapped show |
 | [Roulette](roulette.md) | A giveaway on the stream overlay: chat joins, the reel picks a winner |
-| [Star Jar](starjar.md) | A glowing star on your stream for every sub, and a draw to pick a winner from them |
+| [Stars](stars.md) | A glowing star on your stream for every sub, and a draw to pick a winner from them |
 | [Text to speech](tts.md) | Optional: TikTok chat and `/tts` read aloud with Microsoft Edge voices |
 | [Lights](lights.md) | Syncing room lights to each event, with Govee Lights Controller |
 | [Make it yours](customize.md) | Editable text, colours, themes and the date schedule, backup and restore |

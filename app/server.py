@@ -64,7 +64,7 @@ from viewers import Viewers, duration, key_of
 from twitch_live import TwitchLive
 from tts import VOICE_RE, Speaker
 
-VERSION = "3.7"
+VERSION = "3.7.1"
 
 BASE = Path(__file__).parent
 STATIC = BASE / "static"
@@ -108,7 +108,7 @@ STREAK_GAP = 0.15           # seconds: a fast combo updates the counter at most 
 STREAKS = {}                # (user, gift) -> when its counter last went out
 GIFTS_SEEN_MAX = 400
 IMAGE_EXT = {".png", ".jpg", ".jpeg", ".gif", ".webp"}
-AUDIO_EXT = {".mp3", ".ogg", ".wav", ".m4a"}        # the Star Jar's own sounds
+AUDIO_EXT = {".mp3", ".ogg", ".wav", ".m4a"}        # your own sounds for the stars
 MAX_UPLOAD = 1024 * 1024 * 1024  # 1 GB
 
 log = logging.getLogger("vibe-tv")
@@ -320,9 +320,9 @@ SCHEMA = {
     "roulette_curtain_url": (str,   ""),          # Govee curtain picture, e.g. http://<pc>:8765/gif/avatar?url={avatar}&seconds=20
     "roulette_command":     (str,   ""),          # a MixItUp command to run on each win
     "roulette_scale":       (float, 1.0),
-    # Star Jar: a star for every sub (starjar.py), on the stream overlay
+    # Stars: one for every sub (starjar.py), on the stream overlay
     "starjar_on":           (bool,  False),       # count the subs and listen for the commands
-    "starjar_overlay":      (bool,  True),        # on the stream overlay (off: only on /starjar, its own source)
+    "starjar_overlay":      (bool,  True),        # on the stream overlay (off: only on /stars, its own source)
     "starjar_tiktok":       (bool,  False),       # TikTok subscribers get a star too
     "starjar_secs":         (float, 6.0),         # how long the stars stay up after a sub or !showstars
     "starjar_always":       (bool,  False),       # ... or never leave
@@ -2022,7 +2022,7 @@ def roulette_event(kind, data):
 
 game = rl_game.Roulette(S, lambda kind, data: roulette_event(kind, data))
 
-# ── the Star Jar: a star for every sub (starjar.py) ──
+# ── stars: one for every sub (starjar.py) ──
 jar = starjar.StarJar(CONFIG / "starjar.json")
 JAR = {"busy": 0.0, "asked": -99.0}       # when the draw on screen ends; when chat last used a command
 JAR_DRAW, JAR_REVEAL = 14.5, 5.5        # seconds: a whole draw, and until the winner's name is up
@@ -3094,7 +3094,7 @@ async def api_roulette_state(request):
 
 
 async def starjar_page(request):
-    """/starjar: the Star Jar on its own, for a separate source."""
+    """/stars: the stars on their own, for a separate source. (/starjar was its address in 3.7.)"""
     return web.FileResponse(STATIC / "starjar.html", headers={"Cache-Control": "no-cache"})
 
 
@@ -3114,12 +3114,12 @@ async def api_starjar(request):
             ok = False
         return web.json_response({"ok": ok, "result": "Playing with made-up stars" if ok else "Unknown test"})
     if not S["starjar_on"]:
-        return web.json_response({"ok": False, "result": "Switch the Star Jar on and save first"})
+        return web.json_response({"ok": False, "result": "Switch the stars on and save first"})
     if action == "draw":
         ok, said = starjar_draw()
     elif action == "clear":
         n = starjar_clear()
-        ok, said = bool(n), f"Cleared {stars_word(n)}. A copy is kept, so you can undo it" if n else "The jar is already empty"
+        ok, said = bool(n), f"Cleared {stars_word(n)}. A copy is kept, so you can undo it" if n else "There are no stars to clear"
     elif action == "undo":
         n = starjar_undo(body.get("at"))
         ok, said = bool(n), f"Brought back {stars_word(n)}" if n else "Nothing to bring back"
@@ -4054,6 +4054,7 @@ def make_app():
     app.router.add_route("*", "/tiktok/reset", tiktok_reset)
     app.router.add_get("/tiktok/{kind}", tiktok_widget)
     app.router.add_get("/roulette", roulette_page)
+    app.router.add_get("/stars", starjar_page)
     app.router.add_get("/starjar", starjar_page)
     app.router.add_get("/api/starjar", api_starjar_state)
     app.router.add_post("/api/starjar/{action}", api_starjar)
