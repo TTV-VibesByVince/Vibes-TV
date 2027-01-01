@@ -128,6 +128,9 @@
   .gfxck { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; white-space: nowrap; }
   .vwrow { padding: 8px 12px; } .vwrow.done { opacity: .55; }
   .vwrow .gfxhead { flex-basis: 300px; } .vwrow img.gfxpic { width: 40px; height: 40px; object-fit: cover; }
+  .vraid { font-size: 11px; font-weight: 700; letter-spacing: .03em; padding: 2px 7px; border-radius: 6px; background: var(--accent); color: #fff; white-space: nowrap; }
+  .vraid.soft { background: none; border: 1px solid var(--line); color: var(--muted); font-weight: 500; letter-spacing: 0; white-space: normal; }
+  .vraidhead { margin-top: 10px; }
   .vwrow a { font-weight: 700; } .vwrow label { display: inline-flex; align-items: center; gap: 7px; font-size: 14px; cursor: pointer; }
   .vlive { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 6px; background: #e91916; color: #fff; font-size: 11px; font-weight: 700; vertical-align: 1px; }
   .gfxpic { width: 32px; height: 32px; border-radius: 8px; object-fit: contain; background: #0d0b14; flex: none; }
@@ -172,6 +175,7 @@
   .routes select { width: 100%; padding: 6px 8px; font-size: 13px; }
   .routes select:disabled { opacity: .35; }
   .routes .nosize { font-size: 12px; color: var(--muted); text-align: center; }
+  @media (max-width: 520px) { #guSeg { width: 100%; } #guSeg button { flex: 1 1 auto; padding: 8px 4px; font-size: 12px; } }
   @media (max-width: 520px) { .routes .rrow { grid-template-columns: 1fr 104px 108px; } }
   .routes select.changed { border-color: var(--accent); }
   .tips { margin: 10px 0 0 18px; color: var(--muted); font-size: 13px; }
@@ -1087,7 +1091,7 @@
     <div class="result" id="guRes"></div>
     <div id="guBox" hidden>
       <div class="row" style="margin-top:12px"><select id="guStream" aria-label="Stream" style="flex:1;min-width:220px"></select>
-        <span class="seg" id="guSeg" style="margin-left:0"><button data-f="visit">To visit</button><button data-f="streamers">Streamers</button><button data-f="all">Everyone</button><button data-f="hidden">Hidden</button></span>
+        <span class="seg" id="guSeg" style="margin-left:0"><button data-f="visit">To visit</button><button data-f="streamers">Streamers</button><button data-f="raids" id="guRaids" hidden>Raids</button><button data-f="all">Everyone</button><button data-f="hidden">Hidden</button></span>
         <button id="guRefresh">Refresh</button></div>
       <p class="hint" id="guCount" style="margin-top:10px"></p>
       <div id="guList" class="gfx" style="margin-top:8px"></div>
@@ -2034,21 +2038,30 @@ async function loadGuests() {
 }
 function drawGuests() {
   const g = guData, seen = g.people.filter(p => !p.hidden), streamers = seen.filter(p => p.streams), left = streamers.filter(p => !p.visited);
-  const list = (guShow === "visit" ? left : guShow === "streamers" ? streamers : guShow === "hidden" ? g.people.filter(p => p.hidden) : seen)
+  const raids = g.raids || [], raidOf = Object.fromEntries(raids.map(r => [r.id, r]));
+  $("guRaids").hidden = !raids.length;
+  if (guShow === "raids" && !raids.length) guShow = "visit";
+  const list = (guShow === "raids" ? [] : guShow === "visit" ? left : guShow === "streamers" ? streamers : guShow === "hidden" ? g.people.filter(p => p.hidden) : seen)
     .slice().sort((a, b) => !!b.live - !!a.live);
   $("guSeg").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.f === guShow));
   $("guCount").textContent = `${seen.length} ${seen.length === 1 ? "person" : "people"}, ${seen.filter(p => !p.chatted).length} lurking. ${streamers.length} stream${streamers.length === 1 ? "s" : ""}, ${left.length} left to visit`
     + (g.live_known ? `, ${streamers.filter(p => p.live).length} live now.` : ".");
-  $("guList").innerHTML = list.map(p => {
+  const row = p => {
     const url = "https://www.twitch.tv/" + encodeURIComponent(p.login);
     const about = [p.kind ? p.kind[0].toUpperCase() + p.kind.slice(1) : "", p.live ? "" : p.game, !p.live && p.last_stream ? "streamed " + guDays(p.last_stream) : "",
       p.visited_at ? "you visited " + guDays(p.visited_at) : ""].filter(Boolean).join(" · ");
     return `<div class="gfxrow viewer vwrow${p.visited && guShow !== "visit" ? " done" : ""}"><div class="gfxhead">${p.avatar ? `<img src="${esc(p.avatar)}" alt="" class="gfxpic" style="border-radius:50%" loading="lazy">` : '<span class="gfxpic" style="border-radius:50%;width:40px;height:40px"></span>'}
-      <div style="min-width:0"><a href="${url}" target="_blank" rel="noopener">${esc(p.name)}</a>${p.live ? `<span class="vlive">LIVE</span> <span class="hint">${esc(p.live.game)}, ${p.live.viewers.toLocaleString()} watching</span>` : ""}
+      <div style="min-width:0"><a href="${url}" target="_blank" rel="noopener">${esc(p.name)}</a>${p.live ? `<span class="vlive">LIVE</span> <span class="hint">${esc(p.live.game)}, ${p.live.viewers.toLocaleString()} watching</span>` : ""}${p.raided && raidOf[p.raided] ? ` <span class="vraid">RAIDED YOU</span>` : p.raid && raidOf[p.raid] && guShow !== "raids" ? ` <span class="vraid soft" title="New right after the raid. Twitch doesn't say for certain.">Probably from ${esc(raidOf[p.raid].name)}'s raid</span>` : ""}
         <br><span class="hint">${esc(p.secs < 60 ? "Popped in" : "Here for " + p.time)}, ${p.chatted ? "chatted" : "lurked"}${p.times > 1 ? `, came to ${p.times} streams` : ""}</span>${about ? `<br><span class="hint">${esc(about)}</span>` : ""}</div></div>
       ${p.streams && !p.hidden ? `<label><input type="checkbox" data-visit="${esc(p.id)}"${p.visited ? " checked" : ""}>Visited</label>` : ""}
       ${p.hidden ? `<button data-hide="${esc(p.id)}" data-on="">Show again</button>` : `<button data-hide="${esc(p.id)}" data-on="1" aria-label="Hide ${esc(p.name)}" title="Hide: a bot, or someone you don't want listed">✕</button>`}</div>`;
-  }).join("") || `<p class="hint">${{ visit: streamers.length ? "You've visited everyone who streams. Nice!" : "No streamers here yet.", streamers: "No streamers here yet.", hidden: "Nobody's hidden.", all: "Nobody yet." }[guShow]}</p>`;
+  };
+  const byRaid = () => raids.map(r => {
+    const with_ = seen.filter(p => p.raid === r.id), at = new Date(r.at * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    return `<div class="vraidhead"><b>${esc(r.name)}</b> raided at ${at} <span class="hint">with ${r.viewers.toLocaleString()} ${r.viewers === 1 ? "viewer" : "viewers"}. ${r.sure ? `${with_.length} on your list probably came with them.` : "Vibe TV had only just started looking, so it can't tell who came with them."}</span></div>`
+      + seen.filter(p => p.raided === r.id).concat(with_.sort((a, b) => !!b.live - !!a.live)).map(row).join("");
+  }).join("");
+  $("guList").innerHTML = (guShow === "raids" ? byRaid() : list.map(row).join("")) || `<p class="hint">${{ visit: streamers.length ? "You've visited everyone who streams. Nice!" : "No streamers here yet.", streamers: "No streamers here yet.", hidden: "Nobody's hidden.", all: "Nobody yet." }[guShow]}</p>`;
   $("guList").querySelectorAll("[data-visit]").forEach(b => b.onchange = async () => { await guPost({ id: b.dataset.visit, visited: b.checked }); loadGuests(); });
   $("guList").querySelectorAll("[data-hide]").forEach(b => b.onclick = async () => { await guPost({ id: b.dataset.hide, hidden: !!b.dataset.on }); loadGuests(); });
 }
@@ -2502,7 +2515,7 @@ function renderGiftFx(fromState) {
     const pic = g && g.image ? `<img src="${esc(g.image)}" alt="" class="gfxpic">` : `<span class="gfxpic"></span>`;
     return gfxRow(f, `${pic}<input type="text" data-f="gift" list="gfxGiftNames" value="${esc(f.gift)}" placeholder="Gift name, like Galaxy" aria-label="Gift">${g ? `<span class="hint">${g.coins.toLocaleString()} coins</span>` : ""}`, "fav" + i);
   }).join("") : '<p class="hint">None yet.</p>';
-  document.querySelectorAll(".gfxrow").forEach(row => {
+  document.querySelectorAll(".gfxrow[data-where]").forEach(row => {
     const e = gfxTarget(row.dataset.where);
     row.querySelectorAll("[data-f]").forEach(el => el.addEventListener("change", () => {
       e[el.dataset.f] = el.type === "checkbox" ? el.checked : el.value.trim();

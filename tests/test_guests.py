@@ -148,3 +148,73 @@ async def test_trouble_with_twitch_is_shown(client, srv, guests):
     await srv.guests_look()
     r = await (await client.get("/api/viewers")).json()
     assert "Twitch is down" in r["trouble"] and r["chatters"] is False
+
+
+# ── raids ──
+NOTE = {"broadcaster_user_id": "100", "notice_type": "raid", "raid": {"user_id": "2", "user_login": "streamer", "user_name": "Streamer", "viewer_count": 12}}
+
+
+async def by_name(guests):
+    return {p["name"]: p for p in guests.people(guests.stream)}
+
+
+async def test_who_came_with_a_raid(srv, guests, twitch):
+    srv.S.data["viewers_on"] = True
+    twitch.chat = ["1"]
+    await look(guests, twitch)
+    guests.now += 30
+    srv.twitch_raw("channel.chat.notification", NOTE)
+    guests.present([("1", "lurker", "Lurker"), ("2", "streamer", "Streamer"), ("5", "newbie", "Newbie")])
+    guests.now += 300
+    guests.present([("6", "later", "Later")])
+    got, raid = await by_name(guests), guests.raids(guests.stream)[0]
+    assert raid["name"] == "Streamer" and raid["viewers"] == 12 and raid["sure"]
+    assert got["Streamer"]["raided"] == raid["id"] and not got["Streamer"]["raid"]
+    assert got["Newbie"]["raid"] == raid["id"]
+    assert not got["Lurker"]["raid"] and not got["Later"]["raid"]           # here before it, and long after it
+
+
+async def test_two_raids_each_get_their_own(guests, twitch):
+    twitch.chat = ["1"]
+    await look(guests, twitch)
+    guests.raided("7", "first", "First", 5)
+    guests.now += 60
+    guests.present([("5", "a", "A")])
+    guests.now += 60
+    guests.raided("8", "second", "Second", 5)
+    guests.now += 30
+    guests.present([("6", "b", "B")])
+    one, two = guests.raids(guests.stream)
+    got = await by_name(guests)
+    assert got["A"]["raid"] == one["id"] and got["B"]["raid"] == two["id"]
+
+
+async def test_no_guessing_right_after_a_start(guests, twitch):
+    await look(guests, twitch)
+    guests.looked = 0                                           # Vibe TV just restarted: nobody was seen just before the raid
+    guests.raided("7", "first", "First", 5)
+    guests.now += 30
+    guests.present([("5", "a", "A")])
+    assert not guests.raids(guests.stream)[0]["sure"] and not (await by_name(guests))["A"]["raid"]
+
+
+async def test_raids_when_off_offline_or_someone_elses(srv, guests, twitch):
+    guests.raided("7", "first", "First", 5)                     # not live: nothing to add it to
+    await look(guests, twitch)
+    srv.twitch_raw("channel.chat.notification", NOTE)           # the list is off
+    srv.S.data["viewers_on"] = True
+    srv.twitch_raw("channel.chat.notification", {**NOTE, "source_broadcaster_user_id": "555"})
+    assert guests.raids(guests.stream) == []
+
+
+async def test_a_raider_can_be_forgotten(guests, twitch):
+    await look(guests, twitch)
+    guests.raided("7", "first", "First", 5)
+    out = {"7"}
+    guests.opted_out = lambda: out
+    assert guests.raids(guests.stream)[0]["name"] == "Someone" and "First" not in await by_name(guests)
+    guests.opted_out = set
+    guests.forget("7")
+    assert guests.raids(guests.stream)[0]["name"] == "Someone"
+    guests.erase()
+    assert not guests.db.execute("SELECT 1 FROM raids").fetchone()

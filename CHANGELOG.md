@@ -17,6 +17,11 @@ working in later ones.
   December. Change the dates, or use your own pictures.
 - It's on the new **Star Jar** page, and off until you switch it on. See
   [docs/starjar.md](docs/starjar.md).
+- **Who came with a raid**, on the Viewers page. A new **Raids** list shows each
+  raid with the people who showed up right after it. Twitch doesn't say who came
+  with one, so it's a good guess, and the page says "probably".
+- Fixed: with the viewer list or a like goal on the page, some settings could
+  stop loading, like the TikTok gift effects.
 
 ## 3.6 (2026-12-30)
 

@@ -1761,13 +1761,17 @@ twitch_live = TwitchLive(S, CONFIG / "twitch_login.json", lambda kind, d: twitch
 
 
 def twitch_raw(kind, ev):
-    """Every event as Twitch sent it: for Wrapped, and who chatted for the viewer list."""
+    """Every event as Twitch sent it: for Wrapped, and who chatted or raided for the viewer list."""
     rec.record("twitch", kind, ev)
     here = ev.get("source_broadcaster_user_id") in (None, "", ev.get("broadcaster_user_id"))     # not a shared chat's other channel
-    if kind == "channel.chat.message" and here and S["viewers_on"]:
+    raid = (ev.get("raid") or {}) if kind == "channel.chat.notification" and ev.get("notice_type") == "raid" else None
+    if here and S["viewers_on"] and (raid is not None or kind == "channel.chat.message"):
+        me = str(ev.get("broadcaster_user_id") or "")
         try:
-            guests.chatted(str(ev.get("chatter_user_id") or ""), ev.get("chatter_user_login") or "", ev.get("chatter_user_name") or "",
-                           str(ev.get("broadcaster_user_id") or ""))
+            if raid is not None:
+                guests.raided(str(raid.get("user_id") or ""), raid.get("user_login") or "", raid.get("user_name") or "", int(raid.get("viewer_count") or 0), me)
+            else:
+                guests.chatted(str(ev.get("chatter_user_id") or ""), ev.get("chatter_user_login") or "", ev.get("chatter_user_name") or "", me)
         except sqlite3.Error as e:                  # never in the way of the alerts
             log.warning("viewer list: %s", e)
 
@@ -3729,7 +3733,7 @@ async def api_guests(request):
             raise web.HTTPBadRequest(text="{id, visited}, {id, hidden} or {erase: true}")
     tw = twitch_live.status()
     out = {"on": S["viewers_on"], "connected": bool(twitch_live.auth), "chatters": tw["chatters"], "trouble": guests.trouble,
-           "live": bool(guests.stream), "stream": 0, "streams": [], "people": [], "live_known": False}
+           "live": bool(guests.stream), "stream": 0, "streams": [], "people": [], "raids": [], "live_known": False}
     if not S["viewers_on"] and not guests.path.exists():
         return web.json_response(out)
     out["streams"] = guests.streams()
@@ -3738,6 +3742,7 @@ async def api_guests(request):
     asked = request.query.get("stream", "")
     out["stream"] = next((s["id"] for s in out["streams"] if str(s["id"]) == asked), out["streams"][0]["id"])
     people = guests.people(out["stream"])
+    out["raids"] = [{k: r[k] for k in ("id", "at", "name", "viewers", "sure")} for r in guests.raids(out["stream"])]
     if twitch_live.auth:
         try:
             live = await guests.who_is_live(twitch_live.get, [p["id"] for p in people if p["streams"] and not p["hidden"]])

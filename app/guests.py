@@ -8,6 +8,9 @@ without chat, aren't on it, and a short visit can fall between two looks.
 
 Twitch doesn't say who's a streamer. Here that's someone who is an affiliate or
 partner, or whose channel has ever had a category or a title.
+
+Nor does it say who came with a raid. Whoever wasn't here before it and shows up
+right after it probably did.
 """
 import logging
 import sqlite3
@@ -23,6 +26,8 @@ MISSED = 150                # looks further apart than this (a restart): the tim
 LOOK_AGAIN = 24 * 3600      # how often a channel is looked up again
 VIDEOS_AT_ONCE = 15         # saved streams are one request per person: a few each minute
 KEEP = 90 * 24 * 3600       # streams older than this are forgotten, and people who came to no other
+RAID_FOR = 4 * 60           # someone new within this long after a raid probably came with it
+RAID_EARLY = 10             # ... or whose first message beat Twitch's word of the raid by a moment
 LIVE_FOR = 60               # seconds an answer about who's live is kept
 
 # In almost everyone's chat, and nobody to visit (on top of the credits' never list)
@@ -37,6 +42,7 @@ CREATE TABLE IF NOT EXISTS people (id TEXT PRIMARY KEY, login TEXT, name TEXT, a
     visited INTEGER DEFAULT 0, hidden INTEGER DEFAULT 0);
 CREATE TABLE IF NOT EXISTS came (stream INTEGER, person TEXT, first INTEGER, last INTEGER, secs INTEGER DEFAULT 0, chatted INTEGER DEFAULT 0,
     PRIMARY KEY (stream, person)) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS raids (stream INTEGER, at INTEGER, person TEXT, name TEXT, viewers INTEGER, sure INTEGER);
 CREATE INDEX IF NOT EXISTS came_person ON came (person);
 """
 
@@ -142,6 +148,18 @@ class Guests:
         self.db.execute("INSERT INTO came (stream, person, first, last, chatted) VALUES (?, ?, ?, 0, 1) ON CONFLICT DO UPDATE SET chatted = 1",
                         (self.stream, pid, now))
 
+    def raided(self, pid, login, name, viewers, me=None):
+        """A raid came in. sure: the list was read just before it, so whoever's new next wasn't simply here already."""
+        if not self.db or not self.stream:
+            return
+        now = int(self.clock())
+        if not self.skip(pid, login, me):
+            self.know(pid, login, name)
+            self.db.execute("INSERT INTO came (stream, person, first, last) VALUES (?, ?, ?, 0) ON CONFLICT DO NOTHING", (self.stream, pid, now))
+        self.db.execute("INSERT INTO raids (stream, at, person, name, viewers, sure) VALUES (?, ?, ?, ?, ?, ?)",
+                        (self.stream, now, pid, name or login, viewers, int(bool(self.looked) and now - self.looked <= MISSED)))
+        self.db.commit()
+
     async def look_up(self, get):
         """Pictures, and who streams: new people first, everyone again once a day."""
         now = int(self.clock())
@@ -164,6 +182,7 @@ class Guests:
     def forget_old(self, now):
         self.db.execute("DELETE FROM streams WHERE seen < ?", (now - KEEP,))
         self.db.execute("DELETE FROM came WHERE stream NOT IN (SELECT id FROM streams)")
+        self.db.execute("DELETE FROM raids WHERE stream NOT IN (SELECT id FROM streams)")
         self.db.execute("DELETE FROM people WHERE hidden = 0 AND id NOT IN (SELECT person FROM came)")
 
     # ── the page ──
@@ -186,16 +205,30 @@ class Guests:
             "FROM streams s LEFT JOIN came c ON c.stream = s.id LEFT JOIN people p ON p.id = c.person AND p.hidden = 0 "
             "GROUP BY s.id ORDER BY s.id DESC")]
 
+    def raids(self, stream):
+        """The raids of one stream, first to last. Someone who asked not to be kept is only "someone"."""
+        out = self.opted_out()
+        return [{"id": r["rowid"], "at": r["at"], "person": r["person"], "name": "Someone" if r["person"] in out else r["name"],
+                 "viewers": r["viewers"], "sure": bool(r["sure"])}
+                for r in self.open().execute("SELECT rowid, * FROM raids WHERE stream = ? ORDER BY at, rowid", (stream,))]
+
     def people(self, stream):
         """Everyone who came to one stream. visited: since that stream began."""
         ignored, out = self.ignored() | LURKER_BOTS, self.opted_out()
+        raids = self.raids(stream)
+        raiders = {r["person"]: r["id"] for r in raids}
+
+        def came_with(r):                       # the latest raid they turned up just after
+            return next((x["id"] for x in reversed(raids) if x["sure"] and r["id"] not in raiders
+                         and x["at"] - RAID_EARLY <= r["first"] <= x["at"] + RAID_FOR), 0)
         rows = self.open().execute(
-            "SELECT p.*, c.secs, c.chatted, s.started, (SELECT count(*) FROM came x WHERE x.person = p.id) AS times "
+            "SELECT p.*, c.first, c.secs, c.chatted, s.started, (SELECT count(*) FROM came x WHERE x.person = p.id) AS times "
             "FROM came c JOIN people p ON p.id = c.person JOIN streams s ON s.id = c.stream WHERE c.stream = ? "
             "ORDER BY p.streams DESC, c.secs DESC, c.chatted DESC, p.login", (stream,)).fetchall()
         return [{"id": r["id"], "login": r["login"], "name": r["name"], "avatar": r["avatar"], "kind": r["kind"], "game": r["game"],
                  "streams": bool(r["streams"]), "last_stream": r["last_stream"], "secs": r["secs"], "chatted": bool(r["chatted"]), "times": r["times"],
-                 "visited_at": r["visited"], "visited": r["visited"] >= r["started"], "hidden": bool(r["hidden"])}
+                 "visited_at": r["visited"], "visited": r["visited"] >= r["started"], "hidden": bool(r["hidden"]),
+                 "raided": raiders.get(r["id"], 0), "raid": came_with(r)}
                 for r in rows if r["login"].lower() not in ignored and r["id"] not in out]
 
     def mark(self, pid, what, on):
@@ -209,9 +242,10 @@ class Guests:
         if self.db:
             self.db.execute("DELETE FROM came WHERE person = ?", (pid,))
             self.db.execute("DELETE FROM people WHERE id = ?", (pid,))
+            self.db.execute("UPDATE raids SET person = '', name = 'Someone' WHERE person = ?", (pid,))
             self.db.commit()
 
     def erase(self):
-        self.open().executescript("DELETE FROM came; DELETE FROM people; DELETE FROM streams;")
+        self.open().executescript("DELETE FROM came; DELETE FROM people; DELETE FROM streams; DELETE FROM raids;")
         self.db.commit()
         self.stream = self.looked = 0
