@@ -1351,7 +1351,7 @@ function addSched(theme = "halloween", from = "10-01", to = "10-31", quiet) {
 }
 function collectSched() {
   // the year in the date boxes is ignored: ranges repeat every year
-  return [...document.querySelectorAll(".sched-row")].map(r => {
+  return [...$("sched").querySelectorAll(".sched-row")].map(r => {
     const [a, b] = r.querySelectorAll("input");
     return { theme: r.querySelector("select").value, from: a.value.slice(5), to: b.value.slice(5) };
   }).filter(r => r.from && r.to);

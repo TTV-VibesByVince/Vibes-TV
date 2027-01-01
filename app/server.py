@@ -64,7 +64,7 @@ from viewers import Viewers, duration, key_of
 from twitch_live import TwitchLive
 from tts import VOICE_RE, Speaker
 
-VERSION = "3.7.1"
+VERSION = "3.7.2"
 
 BASE = Path(__file__).parent
 STATIC = BASE / "static"
